@@ -234,7 +234,7 @@ $('#bOk').onclick=e=>{e.preventDefault();if(!frm.nombre.value.trim()){frm.nombre
 $('#bDel').onclick=()=>{if(!edit||!confirm(`¿Eliminar a ${edit.nombre}?`))return;if(String(edit.id).startsWith('b-')){const bo=ld('borrados',[]);bo.push(edit.id);sv('borrados',bo);}clientes=clientes.filter(c=>c!==edit);sv('clientes',clientes);tmp?.remove();dlg.close();render();};
 
 // ----- respaldo -----
-$('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:suc,linea},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
+$('#bExp').onclick=()=>{const txt=JSON.stringify({clientes,sucursales:suc,linea},null,2);if(window.TapiApp){TapiApp.guardarRespaldo(txt,'mapa-clientes-tapicentro.json');return;}const b=new Blob([txt],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
 $('#bImp').onclick=()=>$('#arch').click();
 $('#arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.clientes))throw 0;
   if(clientes.length&&!confirm(`Esto reemplaza los ${clientes.length} clientes actuales por ${j.clientes.length}. ¿Continuar?`))return;

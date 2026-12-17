@@ -1,0 +1,4 @@
+
+android-mapa/app/build/
+android-mapa/.gradle/
+android-mapa/app/*.keystore

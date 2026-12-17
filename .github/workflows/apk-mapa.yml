@@ -1,0 +1,75 @@
+name: APK Mapa de clientes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/mapa-clientes.html'
+      - 'public/tapicentro-icono.png'
+      - 'android-mapa/**'
+      - '.github/workflows/apk-mapa.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Copiar el mapa dentro de la app (sin servidor)
+        run: |
+          A=android-mapa/app/src/main/assets
+          mkdir -p $A/leaflet/images
+          cp public/mapa-clientes.html $A/index.html
+          cp public/tapicentro-icono.png $A/
+          L=https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4
+          curl -fsSL $L/leaflet.min.js  -o $A/leaflet/leaflet.min.js
+          curl -fsSL $L/leaflet.min.css -o $A/leaflet/leaflet.min.css
+          for f in marker-icon.png marker-icon-2x.png marker-shadow.png layers.png layers-2x.png; do
+            curl -fsSL $L/images/$f -o $A/leaflet/images/$f
+          done
+          sed -i "s#$L/leaflet.min.js#leaflet/leaflet.min.js#; s#$L/leaflet.min.css#leaflet/leaflet.min.css#" $A/index.html
+          grep -q 'leaflet/leaflet.min.js' $A/index.html
+
+      - name: Llave de firma
+        env:
+          KS_B64: ${{ secrets.MAPA_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MAPA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android-mapa/app/tapicentro.keystore
+            echo "KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
+          else
+            echo "::warning::Sin secretos MAPA_KEYSTORE_*: se firma con una llave temporal (para actualizar habrá que desinstalar la versión anterior)."
+            P=temporal$RANDOM$RANDOM
+            keytool -genkeypair -keystore android-mapa/app/tapicentro.keystore -alias tapicentro -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass $P -keypass $P -dname "CN=Tapicentro, O=Tapicentro, C=MX"
+            echo "KEYSTORE_PASSWORD=$P" >> $GITHUB_ENV
+          fi
+
+      - name: Compilar APK
+        working-directory: android-mapa
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android-mapa/app/build/outputs/apk/release/app-release.apk MapaClientesTapicentro.apk
+          gh release create "mapa-v${{ github.run_number }}" MapaClientesTapicentro.apk \
+            --title "Mapa de clientes v1.${{ github.run_number }}" \
+            --notes "APK del mapa de clientes de Tapicentro. Descárgala desde el celular e instálala." --latest
