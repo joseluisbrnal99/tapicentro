@@ -109,9 +109,9 @@ const sv=(k,v)=>{try{localStorage.setItem('mapcli_'+k,JSON.stringify(v))}catch{}
 let clientes=ld('clientes',[]), suc=ld('sucursales',SUC0);
 // Clientes cargados de fábrica (aparecen en todos los equipos). Si no traen lat/lng, el mapa los ubica por su dirección.
 const CLIENTES_BASE=[
-  {id:'b-tapizados-del-norte',nombre:'Tapizados del Norte',tipo:'tapicero',contacto:'Jaime Chávez',tel:'(614) 191 0942',dir:'Av. de la Junta 2107, Col. Industrial, 31304',notas:''}
+  {id:'b-tapizados-del-norte',nombre:'Tapizados del Norte',tipo:'tapicero',contacto:'Jaime Chávez',tel:'(614) 191 0942',dir:'Av. de la Junta 2107, Col. Industrial, 31304',notas:'Ubicación aproximada sobre Av. de la Junta: ajústala con Editar → Elegir punto en el mapa.',lat:28.6566,lng:-106.0703}
 ];
-{const borr=ld('borrados',[]);CLIENTES_BASE.forEach(b=>{if(!borr.includes(b.id)&&!clientes.some(c=>c.id===b.id))clientes.push({...b,lat:b.lat??null,lng:b.lng??null});});}
+{const borr=ld('borrados',[]);CLIENTES_BASE.forEach(b=>{const ya=clientes.find(c=>c.id===b.id);if(ya){if(ya.lat==null&&b.lat!=null){ya.lat=b.lat;ya.lng=b.lng;if(!ya.notas)ya.notas=b.notas;}}else if(!borr.includes(b.id))clientes.push({...b,lat:b.lat??null,lng:b.lng??null});});}
 if(suc.vallarta&&suc.vallarta.lat===28.6935){suc.vallarta.lat=SUC0.vallarta.lat;suc.vallarta.lng=SUC0.vallarta.lng;sv('sucursales',suc);}
 if(suc.centro&&suc.centro.lat===28.6365){suc.centro.lat=SUC0.centro.lat;suc.centro.lng=SUC0.centro.lng;sv('sucursales',suc);}
 const $=s=>document.querySelector(s);
@@ -218,14 +218,20 @@ $('#bPick').onclick=()=>{dlg.close();map.getContainer().style.cursor='crosshair'
   aviso('Toca el punto del cliente en el mapa',()=>dlg.showModal());alClic=ll=>{pos=ll;marcaTmp();dlg.showModal();};};
 async function geocodifica(d){
   const caja=(lat,lng)=>lat>28.5&&lat<28.85&&lng>-106.3&&lng<-105.9;
-  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-106.30,28.85,-105.90,28.50&bounded=1&q='+encodeURIComponent(d+', Chihuahua, Chihuahua'));const j=await r.json();
-    if(j[0]&&caja(+j[0].lat,+j[0].lon))return {lat:+j[0].lat,lng:+j[0].lon};}catch{}
-  if(mtKey)try{const r=await fetch('https://api.maptiler.com/geocoding/'+encodeURIComponent(d+', Chihuahua, Chihuahua')+'.json?country=mx&limit=1&proximity=-106.08,28.65&key='+mtKey);const j=await r.json();
-    const c=j.features?.[0]?.center;if(c&&caja(c[1],c[0]))return {lat:c[1],lng:c[0]};}catch{}
+  const limpia=d.replace(/\b\d{5}\b/g,'').replace(/\bAv\.?\s/i,'Avenida ').replace(/,\s*,/g,',').trim();
+  const sinCol=limpia.replace(/,?\s*(Col\.?|Colonia)\s[^,]*/i,'').trim();
+  const calle=sinCol.replace(/\s*\d+[A-Za-z-]*\b/,'').trim();
+  const variantes=[...new Set([d,limpia,sinCol,calle].filter(Boolean))];
+  for(const v of variantes){
+    try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-106.30,28.85,-105.90,28.50&bounded=1&q='+encodeURIComponent(v+', Chihuahua, Chihuahua'));const j=await r.json();
+      if(j[0]&&caja(+j[0].lat,+j[0].lon))return {lat:+j[0].lat,lng:+j[0].lon,aprox:v!==d&&v!==limpia};}catch{}
+    if(mtKey)try{const r=await fetch('https://api.maptiler.com/geocoding/'+encodeURIComponent(v+', Chihuahua, Chihuahua')+'.json?country=mx&limit=1&proximity=-106.08,28.65&key='+mtKey);const j=await r.json();
+      const c=j.features?.[0]?.center;if(c&&caja(c[1],c[0]))return {lat:c[1],lng:c[0],aprox:v!==d&&v!==limpia};}catch{}
+    await new Promise(r=>setTimeout(r,1100));}
   return null;}
 $('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes').textContent='Escribe la dirección primero.';return;}
   $('#geoRes').textContent='Buscando…';const g=await geocodifica(d);
-  if(g){pos=g;marcaTmp();map.setView(pos,16);}else $('#geoRes').textContent='No encontré esa dirección. Usa "Elegir punto en el mapa".';};
+  if(g){pos={lat:g.lat,lng:g.lng};marcaTmp();map.setView(pos,16);if(g.aprox)$('#geoRes').textContent+=' · Aproximado (solo se encontró la calle): ajústalo con "Elegir punto en el mapa".';}else $('#geoRes').textContent='No encontré esa dirección. Usa "Elegir punto en el mapa".';};
 $('#bOk').onclick=e=>{e.preventDefault();if(!frm.nombre.value.trim()){frm.nombre.focus();return;}
   if(!pos){$('#geoRes').textContent='Ubica al cliente: busca la dirección o elige el punto en el mapa.';return;}
   const d={nombre:frm.nombre.value.trim(),tipo:frm.tipo.value,tel:frm.tel.value.trim(),dir:frm.dir.value.trim(),contacto:frm.contacto.value.trim(),notas:frm.notas.value.trim(),lat:pos.lat,lng:pos.lng,zona:zonaDe(pos.lat,pos.lng)};
