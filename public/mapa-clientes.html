@@ -62,7 +62,7 @@ label{font-size:13px;color:var(--mut);display:block}
 <body>
 <header>
   <h1>Tapi<span>centro</span> · Mapa de clientes</h1>
-  <button id="bLin" title="Toca la calle por donde debe pasar la división norte/sur">Mover línea</button>
+  <button id="bLin" title="Toca puntos sobre las calles por donde pasa la división norte/sur">Dibujar línea</button>
   <button id="bSuc" title="Arrastra los pines de las sucursales a su lugar exacto">Ajustar sucursales</button>
   <button id="bExp">Guardar respaldo</button>
   <button id="bImp">Cargar respaldo</button>
@@ -121,37 +121,42 @@ const sat=L.layerGroup([
 L.control.layers({'Mapa':calles,'Satélite':sat},null,{position:'topright',collapsed:false}).addTo(map);
 map.on('baselayerchange',e=>sv('capa',e.name));
 if(ld('capa','Mapa')==='Satélite'){map.removeLayer(calles);sat.addTo(map);}
-const W=-106.40,E=-105.80;
-let linea=ld('linea',null); // puntos [lat,lng] ordenados de oeste a este
-const latLinea=lng=>{
-  if(!linea||linea.length<2)return (suc.vallarta.lat+suc.centro.lat)/2;
-  if(lng<=linea[0][1])return linea[0][0];
-  for(let i=1;i<linea.length;i++){const a=linea[i-1],b=linea[i];if(lng<=b[1]){const t=(lng-a[1])/((b[1]-a[1])||1);return a[0]+t*(b[0]-a[0]);}}
-  return linea[linea.length-1][0];};
-const zonaDe=(lat,lng)=>lat>=latLinea(lng??-106.08)?'norte':'sur';
-function trazo(){const pts=linea&&linea.length>=2?linea:[[latLinea(0),W],[latLinea(0),E]];
+const W=-106.40,E=-105.80,N=28.95,S=28.40;
+let linea=ld('linea2',null); // puntos [lat,lng] de oeste a este
+function trazo(){const m=(suc.vallarta.lat+suc.centro.lat)/2;const pts=linea&&linea.length>=2?linea:[[m,-106.08]];
   return [[pts[0][0],W],...pts,[pts[pts.length-1][0],E]];}
+function dentro(lat,lng,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[yi,xi]=poly[i],[yj,xj]=poly[j];
+  if((yi>lat)!==(yj>lat)&&lng<(xj-xi)*(lat-yi)/((yj-yi)||1e-12)+xi)c=!c;}return c;}
+const polyN=()=>[...trazo(),[N,E],[N,W]];
+const zonaDe=(lat,lng)=>dentro(lat,lng??-106.08,polyN())?'norte':'sur';
 let capaZonas=L.layerGroup().addTo(map);
 function dibujaZonas(){
   capaZonas.clearLayers();const t=trazo();
-  L.polygon([...t,[28.95,E],[28.95,W]],{stroke:false,fillColor:'#196edb',fillOpacity:.06,interactive:false}).addTo(capaZonas);
-  L.polygon([...t,[28.40,E],[28.40,W]],{stroke:false,fillColor:'#e07b1a',fillOpacity:.06,interactive:false}).addTo(capaZonas);
+  L.polygon(polyN(),{stroke:false,fillColor:'#196edb',fillOpacity:.07,interactive:false}).addTo(capaZonas);
+  L.polygon([...t,[S,E],[S,W]],{stroke:false,fillColor:'#e07b1a',fillOpacity:.07,interactive:false}).addTo(capaZonas);
   L.polyline(t,{color:'#0f3a7d',weight:3,dashArray:'8 6',interactive:false}).addTo(capaZonas);
-  const b=map.getBounds(),x=b.getWest()+(b.getEast()-b.getWest())*.08,y=latLinea(x);
-  L.marker([y+.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#196edb">ZONA NORTE</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
-  L.marker([y-.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#e07b1a">ZONA SUR</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
+  L.marker([suc.vallarta.lat+.012,suc.vallarta.lng],{icon:L.divIcon({className:'zlab',html:'<span style="color:#196edb">ZONA NORTE</span>',iconSize:[110,16],iconAnchor:[55,8]}),interactive:false}).addTo(capaZonas);
+  L.marker([suc.centro.lat-.012,suc.centro.lng],{icon:L.divIcon({className:'zlab',html:'<span style="color:#e07b1a">ZONA SUR</span>',iconSize:[110,16],iconAnchor:[55,8]}),interactive:false}).addTo(capaZonas);
 }
-// Busca el trazo real de la calle Agustín Melgar en OpenStreetMap (entre las dos sucursales)
-async function buscaMelgar(){
-  const q='[out:json][timeout:25];way["highway"]["name"~"Agust[ií]n Melgar",i](28.55,-106.20,28.75,-105.98);out geom;';
+// Arma la línea con el trazo real de Pascual Orozco + Av. Tecnológico (OpenStreetMap)
+async function lineaAuto(){
+  const q='[out:json][timeout:25];way["highway"]["name"~"Pascual Orozco|Tecnol[oó]gico",i](28.58,-106.20,28.73,-105.98);out geom;';
   try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});const j=await r.json();
-    const lo=Math.min(suc.vallarta.lat,suc.centro.lat),hi=Math.max(suc.vallarta.lat,suc.centro.lat);
-    let pts=[];(j.elements||[]).forEach(w=>(w.geometry||[]).forEach(g=>{if(g.lat>lo&&g.lat<hi)pts.push([g.lat,g.lon]);}));
-    if(pts.length<2)return false;
-    pts.sort((a,b)=>a[1]-b[1]);const out=[];
-    pts.forEach(p=>{const u=out[out.length-1];if(u&&p[1]-u[1]<.0008){u[0]=(u[0]+p[0])/2;}else out.push([p[0],p[1]]);});
-    if(out.length<2)return false;
-    linea=out;sv('linea',linea);sv('lineaFuente','melgar');recalc();return true;}catch{return false;}}
+    const A=[],B=[];(j.elements||[]).forEach(w=>{const dst=/orozco/i.test(w.tags?.name||'')?A:B;(w.geometry||[]).forEach(g=>dst.push([g.lat,g.lon]));});
+    if(A.length<2||B.length<2)return false;
+    const d2=(p,q)=>(p[0]-q[0])**2+((p[1]-q[1])*.88)**2;
+    let best=[1e9];A.forEach(a=>B.forEach(b=>{const d=d2(a,b);if(d<best[0])best=[d,a,b];}));
+    if(best[0]>(0.003)**2)return false; // no se cruzan
+    const X=[(best[1][0]+best[2][0])/2,(best[1][1]+best[2][1])/2];
+    const ramas=P=>{let e=[P[0],P[1],0];P.forEach(p=>P.forEach(q=>{const d=d2(p,q);if(d>e[2])e=[p,q,d];}));
+      const v=[e[1][0]-e[0][0],e[1][1]-e[0][1]];const r1=[],r2=[];
+      P.forEach(p=>{const k=(p[0]-X[0])*v[0]+(p[1]-X[1])*v[1];(k>=0?r1:r2).push(p);});
+      return [r1,r2].filter(r=>r.length).map(r=>r.sort((p,q)=>d2(p,X)-d2(q,X)));};
+    const val=pts=>{const old=linea;linea=pts;const ok=zonaDe(suc.vallarta.lat,suc.vallarta.lng)==='norte'&&zonaDe(suc.centro.lat,suc.centro.lng)==='sur';linea=old;return ok;};
+    for(const ra of ramas(A))for(const rb of ramas(B)){
+      let pts=[...ra.slice().reverse(),X,...rb];if(pts[0][1]>pts[pts.length-1][1])pts.reverse();
+      if(val(pts)){linea=pts;sv('linea2',linea);recalc();return true;}}
+    return false;}catch{return false;}}
 map.on('moveend',dibujaZonas);
 
 let sucMk={}, ajustando=false;
@@ -229,13 +234,19 @@ $('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:su
 $('#bImp').onclick=()=>$('#arch').click();
 $('#arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.clientes))throw 0;
   if(clientes.length&&!confirm(`Esto reemplaza los ${clientes.length} clientes actuales por ${j.clientes.length}. ¿Continuar?`))return;
-  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;if(j.linea){linea=j.linea;sv('linea',linea);sv('lineaFuente','respaldo');}sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
+  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;if(j.linea){linea=j.linea;sv('linea2',linea);}sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
 
-$('#bLin').onclick=()=>{map.getContainer().style.cursor='crosshair';if(innerWidth<=820)$('#mapa').scrollIntoView();
-  aviso('Toca la calle Agustín Melgar (o donde quieras la división)');
-  alClic=ll=>{linea=[[ll.lat,W],[ll.lat,E]];sv('linea',linea);sv('lineaFuente','manual');recalc();};};
+let dib=null;
+$('#bLin').onclick=()=>{if(innerWidth<=820)$('#mapa').scrollIntoView();map.getContainer().style.cursor='crosshair';
+  const pts=[];const tmpL=L.polyline([],{color:'#d63a3a',weight:4}).addTo(map);
+  dib=ll=>{pts.push([ll.lat,ll.lng]);tmpL.setLatLngs(pts);};
+  const fin=()=>{dib=null;tmpL.remove();map.getContainer().style.cursor='';$('#aviso').hidden=true;$('#avisoOk').remove();};
+  aviso('Toca puntos sobre Pascual Orozco y Av. Tecnológico, de un extremo al otro',fin);
+  const ok=document.createElement('button');ok.id='avisoOk';ok.textContent='Listo';$('#aviso').insertBefore(ok,$('#avisoX'));
+  ok.onclick=()=>{if(pts.length<2){alert('Toca al menos dos puntos.');return;}const p=pts[0][1]>pts[pts.length-1][1]?pts.reverse():pts;linea=p;sv('linea2',linea);fin();recalc();};};
+map.on('click',e=>{if(dib)dib(e.latlng);});
 dibujaSuc();dibujaZonas();render();
-if(ld('lineaFuente',null)===null)buscaMelgar().then(ok=>{if(!ok){sv('lineaFuente','fallo');aviso('No encontré la calle Agustín Melgar. Usa "Mover línea" y tócala en el mapa.');}});
+if(!linea)lineaAuto().then(ok=>{if(!ok)aviso('No pude trazar la línea sola. Pulsa "Dibujar línea" y toca puntos sobre Pascual Orozco y Av. Tecnológico.');});
 </script>
 </body>
 </html>
