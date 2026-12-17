@@ -103,11 +103,12 @@ label{font-size:13px;color:var(--mut);display:block}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const TIPOS={tapicero:{n:'Tapicero',c:'#196edb'},automotriz:{n:'Interiores automotrices',c:'#d63a3a'},muebles:{n:'Renovación de muebles',c:'#2e9e5b'},otro:{n:'Otro',c:'#7a5af0'}};
-const SUC0={vallarta:{n:'Sucursal Vallarta',d:'Av. Vallarta 6308, Col. Lagos',lat:28.6752441,lng:-106.1031338,t:'V'},centro:{n:'Sucursal Centro',d:'Av. Independencia 507, Col. Centro',lat:28.6365,lng:-106.0745,t:'C'}};
+const SUC0={vallarta:{n:'Sucursal Vallarta',d:'Av. Vallarta 6308, Col. Lagos',lat:28.6752441,lng:-106.1031338,t:'V'},centro:{n:'Sucursal Centro',d:'Av. Independencia 507, Col. Centro',lat:28.63962316,lng:-106.07976324,t:'C'}};
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem('mapcli_'+k))??d}catch{return d}};
 const sv=(k,v)=>{try{localStorage.setItem('mapcli_'+k,JSON.stringify(v))}catch{}};
 let clientes=ld('clientes',[]), suc=ld('sucursales',SUC0);
 if(suc.vallarta&&suc.vallarta.lat===28.6935){suc.vallarta.lat=SUC0.vallarta.lat;suc.vallarta.lng=SUC0.vallarta.lng;sv('sucursales',suc);}
+if(suc.centro&&suc.centro.lat===28.6365){suc.centro.lat=SUC0.centro.lat;suc.centro.lng=SUC0.centro.lng;sv('sucursales',suc);}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
