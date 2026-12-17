@@ -135,7 +135,7 @@ map.on('baselayerchange',e=>{
 mt.on('tileerror',()=>{if(mtKey&&!mt._avisado){mt._avisado=true;aviso('MapTiler no cargó. Revisa tu clave (o pulsa Cancelar para capturarla de nuevo).',()=>{mtKey='';sv('maptiler','');});}});
 {const c=ld('capa','Mapa');if(capas[c]&&c!=='Mapa'&&(capas[c]!==mt||mtKey)){map.removeLayer(calles);capas[c].addTo(map);capaAnt=c;}}
 const W=-106.40,E=-105.80,N=28.95,S=28.40;
-let linea=ld('linea3',null); // puntos [lat,lng] de oeste a este
+let linea=ld('linea4',null); // puntos [lat,lng] de oeste a este
 function trazo(){const m=(suc.vallarta.lat+suc.centro.lat)/2;const pts=linea&&linea.length>=2?linea:[[m,-106.08]];
   return [[pts[0][0],W],...pts,[pts[pts.length-1][0],E]];}
 function dentro(lat,lng,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[yi,xi]=poly[i],[yj,xj]=poly[j];
@@ -151,25 +151,6 @@ function dibujaZonas(){
   L.marker([suc.vallarta.lat+.012,suc.vallarta.lng],{icon:L.divIcon({className:'zlab',html:'<span style="color:#196edb">ZONA NORTE</span>',iconSize:[110,16],iconAnchor:[55,8]}),interactive:false}).addTo(capaZonas);
   L.marker([suc.centro.lat-.012,suc.centro.lng],{icon:L.divIcon({className:'zlab',html:'<span style="color:#e07b1a">ZONA SUR</span>',iconSize:[110,16],iconAnchor:[55,8]}),interactive:false}).addTo(capaZonas);
 }
-// Arma la línea con el trazo real de Pascual Orozco + Av. Tecnológico (OpenStreetMap)
-async function lineaAuto(){
-  const q='[out:json][timeout:25];way["highway"]["name"~"Pascual Orozco|Tecnol[oó]gico",i](28.58,-106.20,28.73,-105.98);out geom;';
-  try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});const j=await r.json();
-    const A=[],B=[];(j.elements||[]).forEach(w=>{const dst=/orozco/i.test(w.tags?.name||'')?A:B;(w.geometry||[]).forEach(g=>dst.push([g.lat,g.lon]));});
-    if(A.length<2||B.length<2)return false;
-    const d2=(p,q)=>(p[0]-q[0])**2+((p[1]-q[1])*.88)**2;
-    let best=[1e9];A.forEach(a=>B.forEach(b=>{const d=d2(a,b);if(d<best[0])best=[d,a,b];}));
-    if(best[0]>(0.003)**2)return false; // no se cruzan
-    const X=[(best[1][0]+best[2][0])/2,(best[1][1]+best[2][1])/2];
-    const ramas=P=>{let e=[P[0],P[1],0];P.forEach(p=>P.forEach(q=>{const d=d2(p,q);if(d>e[2])e=[p,q,d];}));
-      const v=[e[1][0]-e[0][0],e[1][1]-e[0][1]];const r1=[],r2=[];
-      P.forEach(p=>{const k=(p[0]-X[0])*v[0]+(p[1]-X[1])*v[1];(k>=0?r1:r2).push(p);});
-      return [r1,r2].filter(r=>r.length).map(r=>r.sort((p,q)=>d2(p,X)-d2(q,X)));};
-    const val=pts=>{const old=linea;linea=pts;const ok=zonaDe(suc.vallarta.lat,suc.vallarta.lng)==='norte'&&zonaDe(suc.centro.lat,suc.centro.lng)==='sur';linea=old;return ok;};
-    for(const ra of ramas(A))for(const rb of ramas(B)){
-      let pts=[...ra.slice().reverse(),X,...rb];if(pts[0][1]>pts[pts.length-1][1])pts.reverse();
-      if(val(pts)){linea=pts;sv('linea3',linea);recalc();return true;}}
-    return false;}catch{return false;}}
 map.on('moveend',dibujaZonas);
 
 let sucMk={}, ajustando=false;
@@ -247,19 +228,19 @@ $('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:su
 $('#bImp').onclick=()=>$('#arch').click();
 $('#arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.clientes))throw 0;
   if(clientes.length&&!confirm(`Esto reemplaza los ${clientes.length} clientes actuales por ${j.clientes.length}. ¿Continuar?`))return;
-  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;if(j.linea){linea=j.linea;sv('linea3',linea);}sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
+  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;if(j.linea){linea=j.linea;sv('linea4',linea);}sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
 
 let dib=null;
 $('#bLin').onclick=()=>{if(innerWidth<=820)$('#mapa').scrollIntoView();map.getContainer().style.cursor='crosshair';
   const pts=[];const tmpL=L.polyline([],{color:'#d63a3a',weight:4}).addTo(map);
   dib=ll=>{pts.push([ll.lat,ll.lng]);tmpL.setLatLngs(pts);};
   const fin=()=>{dib=null;tmpL.remove();map.getContainer().style.cursor='';$('#aviso').hidden=true;$('#avisoOk').remove();};
-  aviso('Toca puntos sobre Pascual Orozco y Av. Tecnológico, de un extremo al otro',fin);
+  aviso('Toca puntos por donde quieres la división, de un extremo al otro',fin);
   const ok=document.createElement('button');ok.id='avisoOk';ok.textContent='Listo';$('#aviso').insertBefore(ok,$('#avisoX'));
-  ok.onclick=()=>{if(pts.length<2){alert('Toca al menos dos puntos.');return;}const p=pts[0][1]>pts[pts.length-1][1]?pts.reverse():pts;linea=p;sv('linea3',linea);fin();recalc();};};
+  ok.onclick=()=>{if(pts.length<2){alert('Toca al menos dos puntos.');return;}const p=pts[0][1]>pts[pts.length-1][1]?pts.reverse():pts;linea=p;sv('linea4',linea);fin();recalc();};};
 map.on('click',e=>{if(dib)dib(e.latlng);});
 dibujaSuc();dibujaZonas();render();
-if(!linea)lineaAuto().then(ok=>{if(!ok)aviso('No pude trazar la línea sola. Pulsa "Dibujar línea" y toca puntos sobre Pascual Orozco y Av. Tecnológico.');});
+
 </script>
 </body>
 </html>
