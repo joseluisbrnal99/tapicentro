@@ -62,6 +62,7 @@ label{font-size:13px;color:var(--mut);display:block}
 <body>
 <header>
   <h1>Tapi<span>centro</span> · Mapa de clientes</h1>
+  <button id="bLin" title="Toca la calle por donde debe pasar la división norte/sur">Mover línea</button>
   <button id="bSuc" title="Arrastra los pines de las sucursales a su lugar exacto">Ajustar sucursales</button>
   <button id="bExp">Guardar respaldo</button>
   <button id="bImp">Cargar respaldo</button>
@@ -120,19 +121,37 @@ const sat=L.layerGroup([
 L.control.layers({'Mapa':calles,'Satélite':sat},null,{position:'topright',collapsed:false}).addTo(map);
 map.on('baselayerchange',e=>sv('capa',e.name));
 if(ld('capa','Mapa')==='Satélite'){map.removeLayer(calles);sat.addTo(map);}
-const corte=()=>(suc.vallarta.lat+suc.centro.lat)/2;
-const zonaDe=lat=>lat>=corte()?'norte':'sur';
+const W=-106.40,E=-105.80;
+let linea=ld('linea',null); // puntos [lat,lng] ordenados de oeste a este
+const latLinea=lng=>{
+  if(!linea||linea.length<2)return (suc.vallarta.lat+suc.centro.lat)/2;
+  if(lng<=linea[0][1])return linea[0][0];
+  for(let i=1;i<linea.length;i++){const a=linea[i-1],b=linea[i];if(lng<=b[1]){const t=(lng-a[1])/((b[1]-a[1])||1);return a[0]+t*(b[0]-a[0]);}}
+  return linea[linea.length-1][0];};
+const zonaDe=(lat,lng)=>lat>=latLinea(lng??-106.08)?'norte':'sur';
+function trazo(){const pts=linea&&linea.length>=2?linea:[[latLinea(0),W],[latLinea(0),E]];
+  return [[pts[0][0],W],...pts,[pts[pts.length-1][0],E]];}
 let capaZonas=L.layerGroup().addTo(map);
 function dibujaZonas(){
-  capaZonas.clearLayers();
-  const y=corte(), W=-106.40, E=-105.80;
-  L.rectangle([[y,W],[28.95,E]],{color:'#196edb',weight:0,fillOpacity:.06,interactive:false}).addTo(capaZonas);
-  L.rectangle([[28.40,W],[y,E]],{color:'#e07b1a',weight:0,fillOpacity:.06,interactive:false}).addTo(capaZonas);
-  L.polyline([[y,W],[y,E]],{color:'#0f3a7d',weight:2,dashArray:'8 6',interactive:false}).addTo(capaZonas);
-  const x=map.getBounds().getWest()+ (map.getBounds().getEast()-map.getBounds().getWest())*.08;
+  capaZonas.clearLayers();const t=trazo();
+  L.polygon([...t,[28.95,E],[28.95,W]],{stroke:false,fillColor:'#196edb',fillOpacity:.06,interactive:false}).addTo(capaZonas);
+  L.polygon([...t,[28.40,E],[28.40,W]],{stroke:false,fillColor:'#e07b1a',fillOpacity:.06,interactive:false}).addTo(capaZonas);
+  L.polyline(t,{color:'#0f3a7d',weight:3,dashArray:'8 6',interactive:false}).addTo(capaZonas);
+  const b=map.getBounds(),x=b.getWest()+(b.getEast()-b.getWest())*.08,y=latLinea(x);
   L.marker([y+.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#196edb">ZONA NORTE</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
   L.marker([y-.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#e07b1a">ZONA SUR</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
 }
+// Busca el trazo real de la calle Agustín Melgar en OpenStreetMap (entre las dos sucursales)
+async function buscaMelgar(){
+  const q='[out:json][timeout:25];way["highway"]["name"~"Agust[ií]n Melgar",i](28.55,-106.20,28.75,-105.98);out geom;';
+  try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});const j=await r.json();
+    const lo=Math.min(suc.vallarta.lat,suc.centro.lat),hi=Math.max(suc.vallarta.lat,suc.centro.lat);
+    let pts=[];(j.elements||[]).forEach(w=>(w.geometry||[]).forEach(g=>{if(g.lat>lo&&g.lat<hi)pts.push([g.lat,g.lon]);}));
+    if(pts.length<2)return false;
+    pts.sort((a,b)=>a[1]-b[1]);const out=[];
+    pts.forEach(p=>{const u=out[out.length-1];if(u&&p[1]-u[1]<.0008){u[0]=(u[0]+p[0])/2;}else out.push([p[0],p[1]]);});
+    if(out.length<2)return false;
+    linea=out;sv('linea',linea);sv('lineaFuente','melgar');recalc();return true;}catch{return false;}}
 map.on('moveend',dibujaZonas);
 
 let sucMk={}, ajustando=false;
@@ -144,7 +163,7 @@ function dibujaSuc(){
     m.on('dragend',e=>{const p=e.target.getLatLng();suc[k].lat=p.lat;suc[k].lng=p.lng;sv('sucursales',suc);recalc();});
     sucMk[k]=m;}
 }
-function recalc(){clientes.forEach(c=>c.zona=zonaDe(c.lat));sv('clientes',clientes);dibujaZonas();render();}
+function recalc(){clientes.forEach(c=>c.zona=zonaDe(c.lat,c.lng));sv('clientes',clientes);dibujaZonas();render();}
 $('#bSuc').onclick=()=>{ajustando=!ajustando;$('#bSuc').textContent=ajustando?'Listo':'Ajustar sucursales';$('#bSuc').classList.toggle('pri',ajustando);dibujaSuc();
   if(ajustando)aviso('Arrastra cada sucursal a su ubicación exacta',()=>$('#bSuc').click());else ocultaAviso();};
 
@@ -184,7 +203,7 @@ map.on('click',e=>{if(alClic){const f=alClic;ocultaAviso();f(e.latlng);}});
 
 // ----- formulario -----
 const dlg=$('#dlg'),frm=$('#frm');let edit=null,pos=null,tmp=null;
-function marcaTmp(){tmp?.remove();if(pos){tmp=L.circleMarker(pos,{radius:9,color:'#0f3a7d',fillColor:'#8fc0ff',fillOpacity:.9}).addTo(map);frm.zona.value=zonaDe(pos.lat)==='norte'?'Norte':'Sur';$('#geoRes').textContent=`Ubicado: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;}else{frm.zona.value='';$('#geoRes').textContent='Falta ubicarlo en el mapa.';}}
+function marcaTmp(){tmp?.remove();if(pos){tmp=L.circleMarker(pos,{radius:9,color:'#0f3a7d',fillColor:'#8fc0ff',fillOpacity:.9}).addTo(map);frm.zona.value=zonaDe(pos.lat,pos.lng)==='norte'?'Norte':'Sur';$('#geoRes').textContent=`Ubicado: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;}else{frm.zona.value='';$('#geoRes').textContent='Falta ubicarlo en el mapa.';}}
 function abrir(c){edit=c||null;frm.reset();$('#dlgT').textContent=c?'Editar cliente':'Nuevo cliente';$('#bDel').hidden=!c;
   if(c){['nombre','tipo','tel','dir','contacto','notas'].forEach(k=>frm[k].value=c[k]||'');pos={lat:c.lat,lng:c.lng};}else pos=null;
   marcaTmp();dlg.showModal();}
@@ -200,19 +219,23 @@ $('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes'
   catch{$('#geoRes').textContent='No se pudo buscar ahora. Usa "Elegir punto en el mapa".';}};
 $('#bOk').onclick=e=>{e.preventDefault();if(!frm.nombre.value.trim()){frm.nombre.focus();return;}
   if(!pos){$('#geoRes').textContent='Ubica al cliente: busca la dirección o elige el punto en el mapa.';return;}
-  const d={nombre:frm.nombre.value.trim(),tipo:frm.tipo.value,tel:frm.tel.value.trim(),dir:frm.dir.value.trim(),contacto:frm.contacto.value.trim(),notas:frm.notas.value.trim(),lat:pos.lat,lng:pos.lng,zona:zonaDe(pos.lat)};
+  const d={nombre:frm.nombre.value.trim(),tipo:frm.tipo.value,tel:frm.tel.value.trim(),dir:frm.dir.value.trim(),contacto:frm.contacto.value.trim(),notas:frm.notas.value.trim(),lat:pos.lat,lng:pos.lng,zona:zonaDe(pos.lat,pos.lng)};
   if(edit)Object.assign(edit,d);else{d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);clientes.push(d);}
   sv('clientes',clientes);tmp?.remove();dlg.close();render();};
 $('#bDel').onclick=()=>{if(!edit||!confirm(`¿Eliminar a ${edit.nombre}?`))return;clientes=clientes.filter(c=>c!==edit);sv('clientes',clientes);tmp?.remove();dlg.close();render();};
 
 // ----- respaldo -----
-$('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:suc},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
+$('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:suc,linea},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
 $('#bImp').onclick=()=>$('#arch').click();
 $('#arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.clientes))throw 0;
   if(clientes.length&&!confirm(`Esto reemplaza los ${clientes.length} clientes actuales por ${j.clientes.length}. ¿Continuar?`))return;
-  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
+  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;if(j.linea){linea=j.linea;sv('linea',linea);sv('lineaFuente','respaldo');}sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
 
+$('#bLin').onclick=()=>{map.getContainer().style.cursor='crosshair';if(innerWidth<=820)$('#mapa').scrollIntoView();
+  aviso('Toca la calle Agustín Melgar (o donde quieras la división)');
+  alClic=ll=>{linea=[[ll.lat,W],[ll.lat,E]];sv('linea',linea);sv('lineaFuente','manual');recalc();};};
 dibujaSuc();dibujaZonas();render();
+if(ld('lineaFuente',null)===null)buscaMelgar().then(ok=>{if(!ok){sv('lineaFuente','fallo');aviso('No encontré la calle Agustín Melgar. Usa "Mover línea" y tócala en el mapa.');}});
 </script>
 </body>
 </html>
