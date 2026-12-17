@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de clientes · Tapicentro</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--az:#0f3a7d;--az2:#196edb;--cielo:#8fc0ff;--ink:#15181c;--mut:#5a6270;--line:#d6dbe3;--norte:#196edb;--sur:#e07b1a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Segoe UI",system-ui,Roboto,Arial,sans-serif;color:var(--ink);display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--az2)}
+.pri{background:var(--az2);border-color:var(--az2);color:#fff;font-weight:600}
+.pri:hover{background:var(--az)}
+input,select,textarea{width:100%;min-height:40px;padding:6px 10px;border:1px solid #9aa3b0;border-radius:8px;background:#fff}
+:focus-visible{outline:3px solid var(--cielo);outline-offset:1px}
+header{background:var(--az);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header h1{margin:0;font-size:20px;flex:1 1 200px}
+header h1 span{color:var(--cielo)}
+header button{background:transparent;color:#fff;border-color:#5d86c9}
+main{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
+#panel{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
+.fil{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+.fil #q{grid-column:1/-1}
+.fil #bAdd{grid-column:1/-1;min-height:46px}
+#cuenta{padding:0 12px 8px;font-size:13px;color:var(--mut)}
+#lista{overflow-y:auto;flex:1;border-top:1px solid var(--line)}
+.cli{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid #eceff3;border-radius:0;padding:10px 12px;min-height:56px;background:#fff}
+.cli:hover{background:#f1f6fe}
+.cli b{display:block}
+.cli small{color:var(--mut)}
+.pt{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px}
+.zon{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;color:#fff;margin-left:4px;vertical-align:1px}
+.zn{background:var(--norte)}.zs{background:var(--sur)}
+#vacio{padding:18px 12px;color:var(--mut)}
+#mapa{min-height:0}
+#aviso{position:absolute;z-index:1000;top:10px;left:50%;transform:translateX(-50%);background:var(--az);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;box-shadow:0 2px 10px #0004;display:flex;gap:10px;align-items:center}
+#aviso button{min-height:30px;background:#fff;color:var(--az);border:0}
+.leyenda{background:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px #0003;font-size:13px;line-height:1.7}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.pop b{font-size:15px}
+.pop p{margin:4px 0}
+.pop .ac{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pop .ac a,.pop .ac button{min-height:32px;padding:4px 10px;font-size:13px;border-radius:6px;text-decoration:none}
+.pop .ac a{background:#25d366;color:#fff}
+.suc{background:var(--az);color:#fff;border:3px solid #fff;border-radius:8px;font-weight:800;font-size:12px;display:grid;place-items:center;box-shadow:0 2px 6px #0006}
+.zlab{background:none;border:0;font-weight:800;font-size:13px;letter-spacing:.08em;text-shadow:0 0 3px #fff,0 0 3px #fff}
+dialog{border:0;border-radius:12px;padding:20px;width:min(480px,94vw)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 12px;font-size:19px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.w{grid-column:1/-1}
+label{font-size:13px;color:var(--mut);display:block}
+.fa{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+#geoRes{font-size:13px;color:var(--mut);margin-top:4px}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:55vh auto}#mapa{order:-1;height:55vh}#panel{border:0}#lista{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tapi<span>centro</span> · Mapa de clientes</h1>
+  <button id="bSuc" title="Arrastra los pines de las sucursales a su lugar exacto">Ajustar sucursales</button>
+  <button id="bExp">Guardar respaldo</button>
+  <button id="bImp">Cargar respaldo</button>
+  <input type="file" id="arch" accept=".json" hidden>
+</header>
+<main>
+  <section id="panel">
+    <div class="fil">
+      <input id="q" type="search" placeholder="Buscar nombre, colonia o teléfono" aria-label="Buscar">
+      <select id="fZona" aria-label="Zona"><option value="">Ambas zonas</option><option value="norte">Zona norte</option><option value="sur">Zona sur</option></select>
+      <select id="fTipo" aria-label="Giro"></select>
+      <button id="bAdd" class="pri">+ Agregar cliente</button>
+    </div>
+    <div id="cuenta"></div>
+    <div id="lista"></div>
+  </section>
+  <div id="mapa" style="position:relative"><div id="aviso" hidden><span id="avisoTxt"></span><button id="avisoX">Cancelar</button></div></div>
+</main>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <h2 id="dlgT">Nuevo cliente</h2>
+    <div class="g">
+      <label class="w">Nombre o negocio<input name="nombre" required></label>
+      <label>Giro<select name="tipo" id="selTipo"></select></label>
+      <label>Teléfono / WhatsApp<input name="tel" inputmode="tel"></label>
+      <label class="w">Dirección<input name="dir" id="inDir" placeholder="Calle, número y colonia"></label>
+      <div class="w" style="display:flex;gap:8px"><button type="button" id="bGeo" style="flex:1">Ubicar dirección en el mapa</button><button type="button" id="bPick" style="flex:1">Elegir punto en el mapa</button></div>
+      <div class="w" id="geoRes"></div>
+      <label>Contacto<input name="contacto"></label>
+      <label>Zona<input name="zona" readonly tabindex="-1" style="background:#f3f5f8"></label>
+      <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
+    </div>
+    <div class="fa"><button type="button" id="bDel" hidden style="margin-right:auto;color:#b42318">Eliminar</button><button type="button" id="bCan">Cancelar</button><button class="pri" id="bOk">Guardar</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const TIPOS={tapicero:{n:'Tapicero',c:'#196edb'},automotriz:{n:'Interiores automotrices',c:'#d63a3a'},muebles:{n:'Renovación de muebles',c:'#2e9e5b'},otro:{n:'Otro',c:'#7a5af0'}};
+const SUC0={vallarta:{n:'Sucursal Vallarta',d:'Av. Vallarta 6308, Col. Lagos',lat:28.6935,lng:-106.0885,t:'V'},centro:{n:'Sucursal Centro',d:'Av. Independencia 507, Col. Centro',lat:28.6365,lng:-106.0745,t:'C'}};
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem('mapcli_'+k))??d}catch{return d}};
+const sv=(k,v)=>{try{localStorage.setItem('mapcli_'+k,JSON.stringify(v))}catch{}};
+let clientes=ld('clientes',[]), suc=ld('sucursales',SUC0);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ----- mapa -----
+const map=L.map('mapa',{zoomControl:true}).setView([28.655,-106.08],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const corte=()=>(suc.vallarta.lat+suc.centro.lat)/2;
+const zonaDe=lat=>lat>=corte()?'norte':'sur';
+let capaZonas=L.layerGroup().addTo(map);
+function dibujaZonas(){
+  capaZonas.clearLayers();
+  const y=corte(), W=-106.40, E=-105.80;
+  L.rectangle([[y,W],[28.95,E]],{color:'#196edb',weight:0,fillOpacity:.06,interactive:false}).addTo(capaZonas);
+  L.rectangle([[28.40,W],[y,E]],{color:'#e07b1a',weight:0,fillOpacity:.06,interactive:false}).addTo(capaZonas);
+  L.polyline([[y,W],[y,E]],{color:'#0f3a7d',weight:2,dashArray:'8 6',interactive:false}).addTo(capaZonas);
+  const x=map.getBounds().getWest()+ (map.getBounds().getEast()-map.getBounds().getWest())*.08;
+  L.marker([y+.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#196edb">ZONA NORTE</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
+  L.marker([y-.004,x],{icon:L.divIcon({className:'zlab',html:'<span style="color:#e07b1a">ZONA SUR</span>',iconSize:[110,16]}),interactive:false}).addTo(capaZonas);
+}
+map.on('moveend',dibujaZonas);
+
+let sucMk={}, ajustando=false;
+function dibujaSuc(){
+  Object.values(sucMk).forEach(m=>m.remove());
+  for(const k in suc){const s=suc[k];
+    const m=L.marker([s.lat,s.lng],{draggable:ajustando,zIndexOffset:1000,icon:L.divIcon({className:'',html:`<div class="suc" style="width:30px;height:30px">${s.t}</div>`,iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map)
+      .bindPopup(`<div class="pop"><b>${esc(s.n)}</b><p>${esc(s.d)}</p></div>`);
+    m.on('dragend',e=>{const p=e.target.getLatLng();suc[k].lat=p.lat;suc[k].lng=p.lng;sv('sucursales',suc);recalc();});
+    sucMk[k]=m;}
+}
+function recalc(){clientes.forEach(c=>c.zona=zonaDe(c.lat));sv('clientes',clientes);dibujaZonas();render();}
+$('#bSuc').onclick=()=>{ajustando=!ajustando;$('#bSuc').textContent=ajustando?'Listo':'Ajustar sucursales';$('#bSuc').classList.toggle('pri',ajustando);dibujaSuc();
+  if(ajustando)aviso('Arrastra V y C a su ubicación exacta',()=>$('#bSuc').click());else ocultaAviso();};
+
+const ley=L.control({position:'bottomright'});
+ley.onAdd=()=>{const d=L.DomUtil.create('div','leyenda');d.innerHTML=Object.values(TIPOS).map(t=>`<div><i style="background:${t.c}"></i>${t.n}</div>`).join('')+'<div><i style="background:#0f3a7d;border-radius:2px"></i>Sucursal</div>';return d};
+ley.addTo(map);
+
+// ----- clientes -----
+const capaCli=L.layerGroup().addTo(map); let mk={};
+const icono=t=>L.divIcon({className:'',html:`<svg width="26" height="36" viewBox="0 0 26 36"><path d="M13 0C5.8 0 0 5.8 0 13c0 9.7 13 23 13 23s13-13.3 13-23C26 5.8 20.2 0 13 0z" fill="${(TIPOS[t]||TIPOS.otro).c}" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="5" fill="#fff"/></svg>`,iconSize:[26,36],iconAnchor:[13,36],popupAnchor:[0,-32]});
+function popup(c){const t=TIPOS[c.tipo]||TIPOS.otro;const tel=String(c.tel||'').replace(/\D/g,'');const wa=tel?(tel.length===10?'52'+tel:tel):'';
+  return `<div class="pop"><b>${esc(c.nombre)}</b><p><span style="color:${t.c};font-weight:700">${t.n}</span> · Zona ${c.zona}</p>${c.dir?`<p>${esc(c.dir)}</p>`:''}${c.contacto?`<p>Contacto: ${esc(c.contacto)}</p>`:''}${c.tel?`<p>Tel: ${esc(c.tel)}</p>`:''}${c.notas?`<p><i>${esc(c.notas)}</i></p>`:''}<div class="ac">${wa?`<a href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>`:''}<a style="background:#0f3a7d" href="https://www.openstreetmap.org/directions?to=${c.lat},${c.lng}" target="_blank" rel="noopener">Cómo llegar</a><button onclick="editar('${c.id}')">Editar</button></div></div>`;}
+function filtrados(){const q=$('#q').value.trim().toLowerCase(),z=$('#fZona').value,t=$('#fTipo').value;
+  return clientes.filter(c=>(!z||c.zona===z)&&(!t||c.tipo===t)&&(!q||[c.nombre,c.dir,c.tel,c.contacto,c.notas].join(' ').toLowerCase().includes(q)));}
+function render(){
+  capaCli.clearLayers();mk={};const f=filtrados();
+  f.forEach(c=>{mk[c.id]=L.marker([c.lat,c.lng],{icon:icono(c.tipo)}).bindPopup(popup(c)).addTo(capaCli);});
+  const n=f.filter(c=>c.zona==='norte').length;
+  $('#cuenta').textContent=`${f.length} de ${clientes.length} clientes · ${n} norte · ${f.length-n} sur`;
+  const L2=$('#lista');
+  if(!clientes.length){L2.innerHTML='<div id="vacio">Aún no hay clientes. Pulsa <b>+ Agregar cliente</b> y ubícalo por dirección o tocando el mapa.</div>';return;}
+  if(!f.length){L2.innerHTML='<div id="vacio">Ningún cliente coincide con el filtro.</div>';return;}
+  L2.innerHTML=f.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(c=>{const t=TIPOS[c.tipo]||TIPOS.otro;
+    return `<button class="cli" data-id="${c.id}"><span class="pt" style="background:${t.c}"></span><span><b>${esc(c.nombre)}<span class="zon ${c.zona==='norte'?'zn':'zs'}">${c.zona==='norte'?'N':'S'}</span></b><small>${t.n}${c.dir?' · '+esc(c.dir):''}</small></span></button>`}).join('');
+}
+$('#lista').onclick=e=>{const b=e.target.closest('.cli');if(!b)return;const c=clientes.find(x=>x.id===b.dataset.id);map.setView([c.lat,c.lng],16);mk[c.id]?.openPopup();
+  if(innerWidth<=820)$('#mapa').scrollIntoView({behavior:'smooth'});};
+['q','fZona','fTipo'].forEach(i=>$('#'+i).addEventListener('input',render));
+const opts=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
+$('#fTipo').innerHTML='<option value="">Todos los giros</option>'+opts;$('#selTipo').innerHTML=opts;
+
+// ----- aviso / selección de punto -----
+let alClic=null;
+function aviso(txt,onX){$('#avisoTxt').textContent=txt;$('#aviso').hidden=false;$('#avisoX').onclick=()=>{ocultaAviso();onX&&onX();};}
+function ocultaAviso(){$('#aviso').hidden=true;alClic=null;map.getContainer().style.cursor='';}
+map.on('click',e=>{if(alClic){const f=alClic;ocultaAviso();f(e.latlng);}});
+
+// ----- formulario -----
+const dlg=$('#dlg'),frm=$('#frm');let edit=null,pos=null,tmp=null;
+function marcaTmp(){tmp?.remove();if(pos){tmp=L.circleMarker(pos,{radius:9,color:'#0f3a7d',fillColor:'#8fc0ff',fillOpacity:.9}).addTo(map);frm.zona.value=zonaDe(pos.lat)==='norte'?'Norte':'Sur';$('#geoRes').textContent=`Ubicado: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;}else{frm.zona.value='';$('#geoRes').textContent='Falta ubicarlo en el mapa.';}}
+function abrir(c){edit=c||null;frm.reset();$('#dlgT').textContent=c?'Editar cliente':'Nuevo cliente';$('#bDel').hidden=!c;
+  if(c){['nombre','tipo','tel','dir','contacto','notas'].forEach(k=>frm[k].value=c[k]||'');pos={lat:c.lat,lng:c.lng};}else pos=null;
+  marcaTmp();dlg.showModal();}
+window.editar=id=>{map.closePopup();abrir(clientes.find(c=>c.id===id));};
+$('#bAdd').onclick=()=>abrir();
+$('#bCan').onclick=()=>{tmp?.remove();dlg.close();};
+$('#bPick').onclick=()=>{dlg.close();map.getContainer().style.cursor='crosshair';if(innerWidth<=820)$('#mapa').scrollIntoView();
+  aviso('Toca el punto del cliente en el mapa',()=>dlg.showModal());alClic=ll=>{pos=ll;marcaTmp();dlg.showModal();};};
+$('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes').textContent='Escribe la dirección primero.';return;}
+  $('#geoRes').textContent='Buscando…';
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-106.30,28.85,-105.90,28.50&bounded=1&q='+encodeURIComponent(d+', Chihuahua, Chihuahua'));const j=await r.json();
+    if(j[0]){pos={lat:+j[0].lat,lng:+j[0].lon};marcaTmp();map.setView(pos,16);}else $('#geoRes').textContent='No encontré esa dirección. Usa "Elegir punto en el mapa".';}
+  catch{$('#geoRes').textContent='No se pudo buscar ahora. Usa "Elegir punto en el mapa".';}};
+$('#bOk').onclick=e=>{e.preventDefault();if(!frm.nombre.value.trim()){frm.nombre.focus();return;}
+  if(!pos){$('#geoRes').textContent='Ubica al cliente: busca la dirección o elige el punto en el mapa.';return;}
+  const d={nombre:frm.nombre.value.trim(),tipo:frm.tipo.value,tel:frm.tel.value.trim(),dir:frm.dir.value.trim(),contacto:frm.contacto.value.trim(),notas:frm.notas.value.trim(),lat:pos.lat,lng:pos.lng,zona:zonaDe(pos.lat)};
+  if(edit)Object.assign(edit,d);else{d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);clientes.push(d);}
+  sv('clientes',clientes);tmp?.remove();dlg.close();render();};
+$('#bDel').onclick=()=>{if(!edit||!confirm(`¿Eliminar a ${edit.nombre}?`))return;clientes=clientes.filter(c=>c!==edit);sv('clientes',clientes);tmp?.remove();dlg.close();render();};
+
+// ----- respaldo -----
+$('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:suc},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
+$('#bImp').onclick=()=>$('#arch').click();
+$('#arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.clientes))throw 0;
+  if(clientes.length&&!confirm(`Esto reemplaza los ${clientes.length} clientes actuales por ${j.clientes.length}. ¿Continuar?`))return;
+  clientes=j.clientes;if(j.sucursales)suc=j.sucursales;sv('sucursales',suc);dibujaSuc();recalc();}catch{alert('El archivo no es un respaldo válido del mapa.');}e.target.value='';};
+
+dibujaSuc();dibujaZonas();render();
+</script>
+</body>
+</html>
