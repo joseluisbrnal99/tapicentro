@@ -107,6 +107,11 @@ const SUC0={vallarta:{n:'Sucursal Vallarta',d:'Av. Vallarta 6308, Col. Lagos',la
 const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem('mapcli_'+k))??d}catch{return d}};
 const sv=(k,v)=>{try{localStorage.setItem('mapcli_'+k,JSON.stringify(v))}catch{}};
 let clientes=ld('clientes',[]), suc=ld('sucursales',SUC0);
+// Clientes cargados de fábrica (aparecen en todos los equipos). Si no traen lat/lng, el mapa los ubica por su dirección.
+const CLIENTES_BASE=[
+  {id:'b-tapizados-del-norte',nombre:'Tapizados del Norte',tipo:'tapicero',contacto:'Jaime Chávez',tel:'(614) 191 0942',dir:'Av. de la Junta 2107, Col. Industrial, 31304',notas:''}
+];
+{const borr=ld('borrados',[]);CLIENTES_BASE.forEach(b=>{if(!borr.includes(b.id)&&!clientes.some(c=>c.id===b.id))clientes.push({...b,lat:b.lat??null,lng:b.lng??null});});}
 if(suc.vallarta&&suc.vallarta.lat===28.6935){suc.vallarta.lat=SUC0.vallarta.lat;suc.vallarta.lng=SUC0.vallarta.lng;sv('sucursales',suc);}
 if(suc.centro&&suc.centro.lat===28.6365){suc.centro.lat=SUC0.centro.lat;suc.centro.lng=SUC0.centro.lng;sv('sucursales',suc);}
 const $=s=>document.querySelector(s);
@@ -162,7 +167,7 @@ function dibujaSuc(){
     m.on('dragend',e=>{const p=e.target.getLatLng();suc[k].lat=p.lat;suc[k].lng=p.lng;sv('sucursales',suc);recalc();});
     sucMk[k]=m;}
 }
-function recalc(){clientes.forEach(c=>c.zona=zonaDe(c.lat,c.lng));sv('clientes',clientes);dibujaZonas();render();}
+function recalc(){clientes.forEach(c=>c.zona=c.lat!=null?zonaDe(c.lat,c.lng):'');sv('clientes',clientes);dibujaZonas();render();}
 $('#bSuc').onclick=()=>{ajustando=!ajustando;$('#bSuc').textContent=ajustando?'Listo':'Ajustar sucursales';$('#bSuc').classList.toggle('pri',ajustando);dibujaSuc();
   if(ajustando)aviso('Arrastra cada sucursal a su ubicación exacta',()=>$('#bSuc').click());else ocultaAviso();};
 
@@ -179,16 +184,16 @@ function filtrados(){const q=$('#q').value.trim().toLowerCase(),z=$('#fZona').va
   return clientes.filter(c=>(!z||c.zona===z)&&(!t||c.tipo===t)&&(!q||[c.nombre,c.dir,c.tel,c.contacto,c.notas].join(' ').toLowerCase().includes(q)));}
 function render(){
   capaCli.clearLayers();mk={};const f=filtrados();
-  f.forEach(c=>{mk[c.id]=L.marker([c.lat,c.lng],{icon:icono(c.tipo)}).bindPopup(popup(c)).addTo(capaCli);});
-  const n=f.filter(c=>c.zona==='norte').length;
-  $('#cuenta').textContent=`${f.length} de ${clientes.length} clientes · ${n} norte · ${f.length-n} sur`;
+  f.filter(c=>c.lat!=null).forEach(c=>{mk[c.id]=L.marker([c.lat,c.lng],{icon:icono(c.tipo)}).bindPopup(popup(c)).addTo(capaCli);});
+  const n=f.filter(c=>c.zona==='norte').length,su=f.filter(c=>c.zona==='sur').length;
+  $('#cuenta').textContent=`${f.length} de ${clientes.length} clientes · ${n} norte · ${su} sur`;
   const L2=$('#lista');
   if(!clientes.length){L2.innerHTML='<div id="vacio">Aún no hay clientes. Pulsa <b>+ Agregar cliente</b> y ubícalo por dirección o tocando el mapa.</div>';return;}
   if(!f.length){L2.innerHTML='<div id="vacio">Ningún cliente coincide con el filtro.</div>';return;}
   L2.innerHTML=f.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(c=>{const t=TIPOS[c.tipo]||TIPOS.otro;
-    return `<button class="cli" data-id="${c.id}"><span class="pt" style="background:${t.c}"></span><span><b>${esc(c.nombre)}<span class="zon ${c.zona==='norte'?'zn':'zs'}">${c.zona==='norte'?'N':'S'}</span></b><small>${t.n}${c.dir?' · '+esc(c.dir):''}</small></span></button>`}).join('');
+    return `<button class="cli" data-id="${c.id}"><span class="pt" style="background:${t.c}"></span><span><b>${esc(c.nombre)}${c.lat==null?'<span class="zon" style="background:#8a94a3">Sin ubicar</span>':`<span class="zon ${c.zona==='norte'?'zn':'zs'}">${c.zona==='norte'?'N':'S'}</span>`}</b><small>${t.n}${c.dir?' · '+esc(c.dir):''}</small></span></button>`}).join('');
 }
-$('#lista').onclick=e=>{const b=e.target.closest('.cli');if(!b)return;const c=clientes.find(x=>x.id===b.dataset.id);map.setView([c.lat,c.lng],16);mk[c.id]?.openPopup();
+$('#lista').onclick=e=>{const b=e.target.closest('.cli');if(!b)return;const c=clientes.find(x=>x.id===b.dataset.id);if(c.lat==null){abrir(c);return;}map.setView([c.lat,c.lng],16);mk[c.id]?.openPopup();
   if(innerWidth<=820)$('#mapa').scrollIntoView({behavior:'smooth'});};
 ['q','fZona','fTipo'].forEach(i=>$('#'+i).addEventListener('input',render));
 const opts=Object.entries(TIPOS).map(([k,t])=>`<option value="${k}">${t.n}</option>`).join('');
@@ -204,24 +209,29 @@ map.on('click',e=>{if(alClic){const f=alClic;ocultaAviso();f(e.latlng);}});
 const dlg=$('#dlg'),frm=$('#frm');let edit=null,pos=null,tmp=null;
 function marcaTmp(){tmp?.remove();if(pos){tmp=L.circleMarker(pos,{radius:9,color:'#0f3a7d',fillColor:'#8fc0ff',fillOpacity:.9}).addTo(map);frm.zona.value=zonaDe(pos.lat,pos.lng)==='norte'?'Norte':'Sur';$('#geoRes').textContent=`Ubicado: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;}else{frm.zona.value='';$('#geoRes').textContent='Falta ubicarlo en el mapa.';}}
 function abrir(c){edit=c||null;frm.reset();$('#dlgT').textContent=c?'Editar cliente':'Nuevo cliente';$('#bDel').hidden=!c;
-  if(c){['nombre','tipo','tel','dir','contacto','notas'].forEach(k=>frm[k].value=c[k]||'');pos={lat:c.lat,lng:c.lng};}else pos=null;
+  if(c){['nombre','tipo','tel','dir','contacto','notas'].forEach(k=>frm[k].value=c[k]||'');pos=c.lat!=null?{lat:c.lat,lng:c.lng}:null;}else pos=null;
   marcaTmp();dlg.showModal();}
 window.editar=id=>{map.closePopup();abrir(clientes.find(c=>c.id===id));};
 $('#bAdd').onclick=()=>abrir();
 $('#bCan').onclick=()=>{tmp?.remove();dlg.close();};
 $('#bPick').onclick=()=>{dlg.close();map.getContainer().style.cursor='crosshair';if(innerWidth<=820)$('#mapa').scrollIntoView();
   aviso('Toca el punto del cliente en el mapa',()=>dlg.showModal());alClic=ll=>{pos=ll;marcaTmp();dlg.showModal();};};
-$('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes').textContent='Escribe la dirección primero.';return;}
-  $('#geoRes').textContent='Buscando…';
+async function geocodifica(d){
+  const caja=(lat,lng)=>lat>28.5&&lat<28.85&&lng>-106.3&&lng<-105.9;
   try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-106.30,28.85,-105.90,28.50&bounded=1&q='+encodeURIComponent(d+', Chihuahua, Chihuahua'));const j=await r.json();
-    if(j[0]){pos={lat:+j[0].lat,lng:+j[0].lon};marcaTmp();map.setView(pos,16);}else $('#geoRes').textContent='No encontré esa dirección. Usa "Elegir punto en el mapa".';}
-  catch{$('#geoRes').textContent='No se pudo buscar ahora. Usa "Elegir punto en el mapa".';}};
+    if(j[0]&&caja(+j[0].lat,+j[0].lon))return {lat:+j[0].lat,lng:+j[0].lon};}catch{}
+  if(mtKey)try{const r=await fetch('https://api.maptiler.com/geocoding/'+encodeURIComponent(d+', Chihuahua, Chihuahua')+'.json?country=mx&limit=1&proximity=-106.08,28.65&key='+mtKey);const j=await r.json();
+    const c=j.features?.[0]?.center;if(c&&caja(c[1],c[0]))return {lat:c[1],lng:c[0]};}catch{}
+  return null;}
+$('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes').textContent='Escribe la dirección primero.';return;}
+  $('#geoRes').textContent='Buscando…';const g=await geocodifica(d);
+  if(g){pos=g;marcaTmp();map.setView(pos,16);}else $('#geoRes').textContent='No encontré esa dirección. Usa "Elegir punto en el mapa".';};
 $('#bOk').onclick=e=>{e.preventDefault();if(!frm.nombre.value.trim()){frm.nombre.focus();return;}
   if(!pos){$('#geoRes').textContent='Ubica al cliente: busca la dirección o elige el punto en el mapa.';return;}
   const d={nombre:frm.nombre.value.trim(),tipo:frm.tipo.value,tel:frm.tel.value.trim(),dir:frm.dir.value.trim(),contacto:frm.contacto.value.trim(),notas:frm.notas.value.trim(),lat:pos.lat,lng:pos.lng,zona:zonaDe(pos.lat,pos.lng)};
   if(edit)Object.assign(edit,d);else{d.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);clientes.push(d);}
   sv('clientes',clientes);tmp?.remove();dlg.close();render();};
-$('#bDel').onclick=()=>{if(!edit||!confirm(`¿Eliminar a ${edit.nombre}?`))return;clientes=clientes.filter(c=>c!==edit);sv('clientes',clientes);tmp?.remove();dlg.close();render();};
+$('#bDel').onclick=()=>{if(!edit||!confirm(`¿Eliminar a ${edit.nombre}?`))return;if(String(edit.id).startsWith('b-')){const bo=ld('borrados',[]);bo.push(edit.id);sv('borrados',bo);}clientes=clientes.filter(c=>c!==edit);sv('clientes',clientes);tmp?.remove();dlg.close();render();};
 
 // ----- respaldo -----
 $('#bExp').onclick=()=>{const b=new Blob([JSON.stringify({clientes,sucursales:suc,linea},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mapa-clientes-tapicentro.json';a.click();};
@@ -240,6 +250,8 @@ $('#bLin').onclick=()=>{if(innerWidth<=820)$('#mapa').scrollIntoView();map.getCo
   ok.onclick=()=>{if(pts.length<2){alert('Toca al menos dos puntos.');return;}const p=pts[0][1]>pts[pts.length-1][1]?pts.reverse():pts;linea=p;sv('linea4',linea);fin();recalc();};};
 map.on('click',e=>{if(dib)dib(e.latlng);});
 dibujaSuc();dibujaZonas();render();
+(async()=>{let cambio=false;for(const c of clientes.filter(c=>c.lat==null&&c.dir)){const g=await geocodifica(c.dir);if(g){c.lat=g.lat;c.lng=g.lng;cambio=true;}}
+  if(cambio)recalc();else sv('clientes',clientes);})();
 
 </script>
 </body>
