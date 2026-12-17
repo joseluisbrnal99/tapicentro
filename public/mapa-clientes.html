@@ -125,20 +125,10 @@ const sat=L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.8})
 ]);
-// MapTiler (satélite HD con nombres de calles). Pega aquí tu clave de maptiler.com, o captúrala en la página.
-const MAPTILER_KEY='k1jYn42rBSLFVmkoDiw1';
-let mtKey=ld('maptiler','')||MAPTILER_KEY;
-const mt=L.tileLayer('https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key={key}',{key:mtKey,maxZoom:20,attribution:'&copy; MapTiler &copy; OpenStreetMap'});
-const capas={'Mapa':calles,'Satélite':sat,'Satélite HD (MapTiler)':mt};
+const capas={'Mapa':calles,'Satélite':sat};
 L.control.layers(capas,null,{position:'topright',collapsed:false}).addTo(map);
-let capaAnt='Mapa';
-map.on('baselayerchange',e=>{
-  if(e.layer===mt&&!mtKey){const k=(prompt('Pega tu clave de MapTiler (maptiler.com → Account → API keys):')||'').trim();
-    if(!k){map.removeLayer(mt);capas[capaAnt].addTo(map);return;}
-    mtKey=k;sv('maptiler',k);mt.options.key=k;mt.redraw();}
-  capaAnt=e.name;sv('capa',e.name);});
-mt.on('tileerror',()=>{if(mtKey&&!mt._avisado){mt._avisado=true;aviso('MapTiler no cargó. Revisa la clave en maptiler.com (dominios permitidos o límite del plan).',()=>{if(ld('maptiler','')){sv('maptiler','');mtKey=MAPTILER_KEY;mt.options.key=mtKey;mt.redraw();}});}});
-{const c=ld('capa','Mapa');if(capas[c]&&c!=='Mapa'&&(capas[c]!==mt||mtKey)){map.removeLayer(calles);capas[c].addTo(map);capaAnt=c;}}
+map.on('baselayerchange',e=>sv('capa',e.name));
+if(ld('capa','Mapa')==='Satélite'){map.removeLayer(calles);sat.addTo(map);}
 const W=-106.40,E=-105.80,N=28.95,S=28.40;
 let linea=ld('linea4',null); // puntos [lat,lng] de oeste a este
 function trazo(){const m=(suc.vallarta.lat+suc.centro.lat)/2;const pts=linea&&linea.length>=2?linea:[[m,-106.08]];
@@ -231,8 +221,6 @@ async function geocodifica(d){
   for(const v of variantes){
     try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-106.30,28.85,-105.90,28.50&bounded=1&q='+encodeURIComponent(v+', Chihuahua, Chihuahua'));const j=await r.json();
       if(j[0]&&caja(+j[0].lat,+j[0].lon))return {lat:+j[0].lat,lng:+j[0].lon,aprox:v!==d&&v!==limpia};}catch{}
-    if(mtKey)try{const r=await fetch('https://api.maptiler.com/geocoding/'+encodeURIComponent(v+', Chihuahua, Chihuahua')+'.json?country=mx&limit=1&proximity=-106.08,28.65&key='+mtKey);const j=await r.json();
-      const c=j.features?.[0]?.center;if(c&&caja(c[1],c[0]))return {lat:c[1],lng:c[0],aprox:v!==d&&v!==limpia};}catch{}
     await new Promise(r=>setTimeout(r,1100));}
   return null;}
 $('#bGeo').onclick=async()=>{const d=$('#inDir').value.trim();if(!d){$('#geoRes').textContent='Escribe la dirección primero.';return;}
