@@ -121,8 +121,8 @@ const sat=L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.8})
 ]);
 // MapTiler (satélite HD con nombres de calles). Pega aquí tu clave de maptiler.com, o captúrala en la página.
-const MAPTILER_KEY='';
-let mtKey=MAPTILER_KEY||ld('maptiler','');
+const MAPTILER_KEY='k1jYn42rBSLFVmkoDiw1';
+let mtKey=ld('maptiler','')||MAPTILER_KEY;
 const mt=L.tileLayer('https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key={key}',{key:mtKey,maxZoom:20,attribution:'&copy; MapTiler &copy; OpenStreetMap'});
 const capas={'Mapa':calles,'Satélite':sat,'Satélite HD (MapTiler)':mt};
 L.control.layers(capas,null,{position:'topright',collapsed:false}).addTo(map);
@@ -132,7 +132,7 @@ map.on('baselayerchange',e=>{
     if(!k){map.removeLayer(mt);capas[capaAnt].addTo(map);return;}
     mtKey=k;sv('maptiler',k);mt.options.key=k;mt.redraw();}
   capaAnt=e.name;sv('capa',e.name);});
-mt.on('tileerror',()=>{if(mtKey&&!mt._avisado){mt._avisado=true;aviso('MapTiler no cargó. Revisa tu clave (o pulsa Cancelar para capturarla de nuevo).',()=>{mtKey='';sv('maptiler','');});}});
+mt.on('tileerror',()=>{if(mtKey&&!mt._avisado){mt._avisado=true;aviso('MapTiler no cargó. Revisa la clave en maptiler.com (dominios permitidos o límite del plan).',()=>{if(ld('maptiler','')){sv('maptiler','');mtKey=MAPTILER_KEY;mt.options.key=mtKey;mt.redraw();}});}});
 {const c=ld('capa','Mapa');if(capas[c]&&c!=='Mapa'&&(capas[c]!==mt||mtKey)){map.removeLayer(calles);capas[c].addTo(map);capaAnt=c;}}
 const W=-106.40,E=-105.80,N=28.95,S=28.40;
 let linea=ld('linea4',null); // puntos [lat,lng] de oeste a este
