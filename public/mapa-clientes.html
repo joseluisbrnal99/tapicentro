@@ -89,7 +89,7 @@ label{font-size:13px;color:var(--mut);display:block}
       <label class="w">Nombre o negocio<input name="nombre" required></label>
       <label>Giro<select name="tipo" id="selTipo"></select></label>
       <label>Teléfono / WhatsApp<input name="tel" inputmode="tel"></label>
-      <label class="w">Dirección<input name="dir" id="inDir" placeholder="Calle, número y colonia"></label>
+      <label class="w">Dirección<input name="dir" id="inDir" placeholder="Calle, número y colonia, o Plus Code (ej. MW5H+Q5)"></label>
       <div class="w" style="display:flex;gap:8px"><button type="button" id="bGeo" style="flex:1">Ubicar dirección en el mapa</button><button type="button" id="bPick" style="flex:1">Elegir punto en el mapa</button></div>
       <div class="w" id="geoRes"></div>
       <label>Contacto<input name="contacto"></label>
@@ -109,9 +109,9 @@ const sv=(k,v)=>{try{localStorage.setItem('mapcli_'+k,JSON.stringify(v))}catch{}
 let clientes=ld('clientes',[]), suc=ld('sucursales',SUC0);
 // Clientes cargados de fábrica (aparecen en todos los equipos). Si no traen lat/lng, el mapa los ubica por su dirección.
 const CLIENTES_BASE=[
-  {id:'b-tapizados-del-norte',nombre:'Tapizados del Norte',tipo:'tapicero',contacto:'Jaime Chávez',tel:'(614) 191 0942',dir:'Av. de la Junta 2107, Col. Industrial, 31304',notas:'Ubicación aproximada sobre Av. de la Junta: ajústala con Editar → Elegir punto en el mapa.',lat:28.6566,lng:-106.0703}
+  {id:'b-tapizados-del-norte',nombre:'Tapizados del Norte',tipo:'tapicero',contacto:'Jaime Chávez',tel:'(614) 191 0942',dir:'Av. de la Junta 2107, Col. Industrial, 31304',notas:'',plus:'MW5H+Q5',lat:28.6594375,lng:-106.0720625}
 ];
-{const borr=ld('borrados',[]);CLIENTES_BASE.forEach(b=>{const ya=clientes.find(c=>c.id===b.id);if(ya){if(ya.lat==null&&b.lat!=null){ya.lat=b.lat;ya.lng=b.lng;if(!ya.notas)ya.notas=b.notas;}}else if(!borr.includes(b.id))clientes.push({...b,lat:b.lat??null,lng:b.lng??null});});}
+{const borr=ld('borrados',[]);CLIENTES_BASE.forEach(b=>{const ya=clientes.find(c=>c.id===b.id);if(ya){if(ya.lat===28.6566){ya.lat=b.lat;ya.lng=b.lng;if(/aproximada/.test(ya.notas||''))ya.notas='';}if(ya.lat==null&&b.lat!=null){ya.lat=b.lat;ya.lng=b.lng;if(!ya.notas)ya.notas=b.notas;}}else if(!borr.includes(b.id))clientes.push({...b,lat:b.lat??null,lng:b.lng??null});});}
 if(suc.vallarta&&suc.vallarta.lat===28.6935){suc.vallarta.lat=SUC0.vallarta.lat;suc.vallarta.lng=SUC0.vallarta.lng;sv('sucursales',suc);}
 if(suc.centro&&suc.centro.lat===28.6365){suc.centro.lat=SUC0.centro.lat;suc.centro.lng=SUC0.centro.lng;sv('sucursales',suc);}
 const $=s=>document.querySelector(s);
@@ -216,7 +216,13 @@ $('#bAdd').onclick=()=>abrir();
 $('#bCan').onclick=()=>{tmp?.remove();dlg.close();};
 $('#bPick').onclick=()=>{dlg.close();map.getContainer().style.cursor='crosshair';if(innerWidth<=820)$('#mapa').scrollIntoView();
   aviso('Toca el punto del cliente en el mapa',()=>dlg.showModal());alClic=ll=>{pos=ll;marcaTmp();dlg.showModal();};};
+// Plus Codes de Google (ej. "MW5H+Q5" o "75WMMW5H+Q5")
+function plusCode(t){const A='23456789CFGHJMPQRVWX';const m=String(t).toUpperCase().match(/\b([23456789CFGHJMPQRVWX]{4,8})\+([23456789CFGHJMPQRVWX]{2})\b/);if(!m)return null;
+  let c=m[1];if(c.length===4)c='75WM'+c;else if(c.length!==8)return null;c+=m[2];
+  const R=[20,1,.05,.0025,.000125];let la=-90,lo=-180;for(let i=0;i<5;i++){la+=A.indexOf(c[2*i])*R[i];lo+=A.indexOf(c[2*i+1])*R[i];}
+  return {lat:la+R[4]/2,lng:lo+R[4]/2};}
 async function geocodifica(d){
+  const pc=plusCode(d);if(pc)return pc;
   const caja=(lat,lng)=>lat>28.5&&lat<28.85&&lng>-106.3&&lng<-105.9;
   const limpia=d.replace(/\b\d{5}\b/g,'').replace(/\bAv\.?\s/i,'Avenida ').replace(/,\s*,/g,',').trim();
   const sinCol=limpia.replace(/,?\s*(Col\.?|Colonia)\s[^,]*/i,'').trim();
