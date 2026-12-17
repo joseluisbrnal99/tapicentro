@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clientes y envíos Tapicentro</title>
+<meta name="claude:search" content="Base de datos de clientes con direcciones de envío. Se busca un cliente, se agrega o edita, y se genera su etiqueta de envío en PDF lista para imprimir. Directorio de clientes, shipping label maker, etiquetas de paquetería.">
+<style>
+:root{color-scheme:light;--ink:#15181c;--mut:#565d66;--line:#d4d8dd;--ac:#1746a2;--soft:#e9effb}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--ac)}
+:focus-visible{outline:3px solid #8fb0f2;outline-offset:1px}
+.pri{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}
+.pri:hover{background:#0f3580}
+input,select{width:100%;min-height:44px;padding:0 10px;border:1px solid #8f98a3;border-radius:6px;background:#fff}
+label{display:block;font-size:14px;color:var(--mut)}
+label input,label select{color:var(--ink);font-size:16px;margin-top:2px}
+header{background:var(--ac);color:#fff;padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:24px;line-height:1.1;margin:0;flex:1 1 240px}
+header button{background:transparent;color:#fff;border-color:#8fabe6}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100vh - 69px)}
+#izq{display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.fil{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:8px;padding:14px 24px;border-bottom:1px solid var(--line)}
+#n{padding:8px 24px;font-size:14px;color:var(--mut)}
+#lista{overflow-y:auto;flex:1}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 24px;border-bottom:1px solid #eceef1}
+.f.on{background:var(--soft)}
+.f .sel{border:0;background:none;text-align:left;padding:9px 0;min-height:56px}
+.f b{display:block;font-weight:600}.f span{font-size:14px;color:var(--mut)}
+.oc{background:#ffe08a;color:#3b2c00!important;border-radius:4px;padding:1px 6px;font-size:13px!important;font-weight:600}
+#der{overflow-y:auto;padding:18px 24px 28px;background:#f3f5f8}
+#prev{display:grid;place-items:center;margin-bottom:12px}
+#prev .et{border:1px solid #9aa2ad;box-shadow:0 2px 8px #0002}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.w{grid-column:1/-1}
+.ac{display:flex;gap:8px;margin:14px 0 0}.ac .pri{flex:1;min-height:52px;font-size:18px}
+.av{font-size:14px;margin:0 0 10px;padding:8px 10px;background:#fff3cd;border-radius:6px}
+dialog{border:0;border-radius:10px;padding:22px;width:min(520px,94vw);color:var(--ink)}dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 12px;font-size:20px}
+/* etiqueta: todo se mide contra su lado corto */
+.et{container-type:size;background:#fff;color:#000;overflow:hidden}
+.in{--u:calc(1cqmin*var(--k,1));height:100cqh;padding:6cqmin;display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif;line-height:1.15;overflow-wrap:anywhere}
+.in>*{flex:none}
+.rem{font-size:calc(3.5*var(--u));padding-bottom:calc(2*var(--u));border-bottom:.6cqmin solid #000}
+.rem b{font-size:calc(5.5*var(--u));display:block}
+.des{flex:1 0 auto;padding:calc(2.5*var(--u)) 0;display:flex;flex-direction:column;justify-content:center}
+.pa{font-size:calc(3.6*var(--u))}
+.nom{font-size:calc(8*var(--u));font-weight:700}
+.dir{font-size:calc(6*var(--u));margin-top:calc(2*var(--u))}
+.tel{font-size:calc(5.5*var(--u));margin-top:calc(1.5*var(--u))}
+.ocu{align-self:flex-start;border:.9cqmin solid #000;font-weight:700;font-size:calc(7*var(--u));padding:calc(1*var(--u)) calc(3*var(--u));margin-top:calc(2*var(--u))}
+.ciu{border:solid #000;border-width:.6cqmin 0;padding:calc(1.8*var(--u)) 0;font-size:calc(9*var(--u));font-weight:800}
+.ciu small{font-size:calc(4.2*var(--u));font-weight:400;display:block}
+.pie{display:flex;justify-content:space-between;align-items:flex-end;gap:3cqmin;padding-top:calc(2*var(--u));font-size:calc(3.8*var(--u))}
+.pie .bu{white-space:nowrap;text-align:right;flex:none}.bu b{font-size:calc(7.5*var(--u));display:block}
+@media(max-width:860px){main{display:block;height:auto}#izq{border:0}#lista{max-height:56vh}.fil{grid-template-columns:1fr auto}.fil #q{grid-column:1/-1}.fil,.f,#der,header,#n{padding-left:16px;padding-right:16px}}
+</style></head><body>
+<header><h1>Clientes y etiquetas de envío</h1><button id="bRem">Datos del remitente</button><button id="bExp">Guardar respaldo</button><button id="bImp">Cargar respaldo</button><input type="file" id="arch" accept=".json" hidden></header>
+<main>
+<section id="izq"><div class="fil"><input id="q" type="search" placeholder="Buscar cliente, calle o teléfono" aria-label="Buscar"><select id="cd" aria-label="Ciudad"></select><button id="bNew">Agregar cliente</button></div>
+<div id="n">Cargando clientes…</div><p class="av" id="est" hidden style="margin:0 24px 8px"></p><div id="lista"></div></section>
+<section id="der"><div id="prev"></div><p class="av" id="av"></p>
+<div class="g">
+<label class="w">Tamaño de etiqueta<select id="fmt"></select></label>
+<label>Bultos<input id="bul" type="number" min="1" max="99" value="1"></label>
+<label>Flete<select id="fle"><option value="">Sin indicar</option><option>Pagado</option><option>Por cobrar</option></select></label>
+<label>Paquetería<input id="paq"></label>
+<label>Factura o pedido<input id="fac"></label>
+<label class="w">Observaciones<input id="obs"></label>
+</div>
+<div class="ac"><button class="pri" id="bPrint">Imprimir etiqueta</button><button id="bEd">Editar</button></div></section>
+</main>
+<dialog id="dC"><form id="fC"><h2 id="tC"></h2><div class="g">
+<label class="w">Nombre<input id="c0" required></label><label class="w">Teléfono<input id="c1" type="tel"></label>
+<label class="w">Calle (escribe OCURRE si recoge en la paquetería)<input id="c2"></label><label>Número<input id="c3"></label><label>Colonia<input id="c4"></label>
+<label>Ciudad<input id="c5" required></label><label>Estado<input id="c6"></label></div>
+<div class="ac"><button class="pri">Guardar cliente</button><button type="button" id="bDel">Eliminar</button><button type="button" data-x>Cancelar</button></div></form></dialog>
+<dialog id="dR"><form id="fR"><h2>Datos del remitente</h2><div class="g"><label class="w">Nombre<input id="r0" required></label><label class="w">Dirección<input id="r1"></label><label>Ciudad<input id="r2"></label><label>Teléfono<input id="r3"></label></div>
+<div class="ac"><button class="pri">Guardar remitente</button><button type="button" data-x>Cancelar</button></div></form></dialog>
+<dialog id="dM"><h2 id="tM"></h2><div class="ac"><button class="pri" id="mOk">Aceptar</button><button data-x id="mNo">Cancelar</button></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const N=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('etq_'+k))??d}catch{return d}};
+const put=(k,v)=>{try{localStorage.setItem('etq_'+k,JSON.stringify(v));return true}catch{return false}};
+// w,h de etiqueta en mm; columnas y filas por hoja; hoja en mm
+const F={t:['Etiqueta térmica 4 × 6 pulgadas',101.6,152.4,1,1,101.6,152.4],m:['Hoja carta, 2 etiquetas (media carta)',215.9,139.7,1,2,215.9,279.4],c:['Hoja carta, 4 etiquetas',107.95,139.7,2,2,215.9,279.4],g:['Hoja carta, 1 etiqueta grande',215.9,279.4,1,1,215.9,279.4]};
+let C=[],R=['TAPICENTRO','INDEPENDENCIA #507, ZONA CENTRO','CHIHUAHUA, CHIH. C.P. 31000','614 482 1733'],s=null,ed=null,k=1,db=null,dl=null,listo=false;
+const K=['nombre','telefono','calle','numero','colonia','ciudad','estado'],RK=['nombre','direccion','ciudad','telefono'];
+const arr=(ks,d)=>ks.map(x=>String(d?.[x]??'')),obj=(ks,a)=>Object.fromEntries(ks.map((x,i)=>[x,a[i]]));
+const nid=()=>'z'+Date.now()+Math.random().toString(36).slice(2,7);
+async function guarda(f){if(!listo){msg('La base de datos todavía no responde. Intenta en un momento.');return false}
+ try{await f();return true}catch(e){msg(e?.code==='invalid_argument'?'No tienes permiso para cambiar estos datos.':'No se pudo guardar. Revisa tu conexión e intenta de nuevo.');return false}}
+function aviso(x){$('est').hidden=!x;$('est').textContent=x}
+$('fmt').innerHTML=Object.entries(F).map(([i,f])=>`<option value="${i}">${f[0]}</option>`).join('');
+$('fmt').value=F[get('fmt','m')]?get('fmt','m'):'m';$('paq').value=get('paq','');
+const esOc=c=>/^ocurre/i.test(c[2].trim());
+const dir=c=>[[c[2],c[3]&&(/^s\/n/i.test(c[3])?c[3]:'#'+c[3])].filter(Boolean).join(' '),c[4]&&'Col. '+c[4]].filter(Boolean);
+const ora=v=>{v=String(v).toLocaleLowerCase('es-MX');return v.charAt(0).toLocaleUpperCase('es-MX')+v.slice(1)};
+const bul=()=>Math.min(99,Math.max(1,parseInt($('bul').value)||1));
+function et(c,i,n){
+ const r2=[R[1],R[2],R[3]&&'Tel. '+R[3]].filter(Boolean).map(E).join(', ');
+ const d=[$('paq').value&&'Paquetería: '+$('paq').value,$('fle').value&&'Flete: '+$('fle').value,$('fac').value&&'Factura o pedido: '+$('fac').value,$('obs').value].filter(Boolean).map(E).join('<br>');
+ return `<div class="in" style="--k:${k}"><div class="rem">Remitente<b>${E(R[0])}</b>${r2}</div><div class="des"><div class="pa">Destinatario</div><div class="nom">${E(c[0])}</div>${esOc(c)?'<div class="ocu">OCURRE</div><div class="tel">Entrega en oficina de la paquetería</div>':`<div class="dir">${dir(c).map(v=>E(ora(v))).join('<br>')}</div>`}${c[1]?`<div class="tel">Tel. ${E(c[1])}</div>`:''}</div><div class="ciu">${E(c[5])}<small>${E(c[6])}</small></div><div class="pie"><div>${d}</div><div class="bu">Bulto<b>${i} de ${n}</b></div></div></div>`}
+function prev(){
+ if(!s){$('prev').innerHTML='';$('av').hidden=false;$('av').textContent='Elige un cliente para imprimir.';$('bPrint').disabled=$('bEd').disabled=true;return}
+ $('bPrint').disabled=$('bEd').disabled=false;
+ const f=F[$('fmt').value],w=Math.min(f[1]>f[2]?350:260,innerWidth-40),n=bul();k=1;
+ const p=()=>$('prev').innerHTML=`<div class="et" style="width:${w}px;height:${w*f[2]/f[1]}px">${et(s,1,n)}</div>`;
+ // reduce la letra solo si el contenido no cabe
+ for(p();k>.4;p()){const x=$('prev').querySelector('.in');if(x.lastElementChild.getBoundingClientRect().bottom<=x.getBoundingClientRect().bottom-parseFloat(getComputedStyle(x).paddingBottom)+1&&x.scrollWidth<=x.clientWidth+1)break;k-=.04}
+ const a=[!s[1]&&'teléfono',!esOc(s)&&!s[3]&&'número de casa'].filter(Boolean);
+ $('av').hidden=!a.length;$('av').textContent='Este cliente no tiene '+a.join(' ni ')+'.';
+ $('bPrint').textContent=n>1?`Imprimir ${n} etiquetas`:'Imprimir etiqueta'}
+function list(){
+ const q=N($('q').value).split(/\s+/).filter(Boolean),cd=$('cd').value;
+ const v=C.map((c,i)=>[c,i]).filter(([c])=>(!cd||c[5]===cd)&&q.every(t=>N(c.join(' ')).includes(t)||(/^\d+$/.test(t)&&c[1].replace(/\D/g,'').includes(t))));
+ $('n').textContent=v.length===1?'1 cliente':v.length+' clientes';
+ $('lista').innerHTML=v.map(([c,i])=>`<div class="f${c===s?' on':''}"><button class="sel" data-i="${i}"><b>${E(c[0])}</b><span>${esOc(c)?'<span class="oc">Ocurre</span> ':E(dir(c).join(', '))+', '}${E(c[5])}${c[1]?', tel. '+E(c[1]):''}</span></button><button data-i="${i}" data-p aria-label="Imprimir ${E(c[0])}">Imprimir</button></div>`).join('')||'<p style="padding:0 24px">Ningún cliente coincide con la búsqueda.</p>'}
+function ciudades(){const o=$('cd').value,m={};C.forEach(c=>m[c[5]]=(m[c[5]]||0)+1);
+ $('cd').innerHTML='<option value="">Todas las ciudades</option>'+Object.keys(m).sort((a,b)=>a.localeCompare(b,'es')).map(x=>`<option value="${E(x)}">${E(x)} (${m[x]})</option>`).join('');$('cd').value=m[o]?o:''}
+function all(){ciudades();list();prev()}
+// PDF con texto real; al abrirlo aparece el menú de impresión
+function dibuja(d,c,X,Y,W,H,i,n){
+ const m=Math.min(W,H)/100,p=6*m,x=X+p,w=W-2*p,PT=72/25.4;
+ const lin=(v,z,b,aw=w)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(z*PT);return d.splitTextToSize(String(v),aw)};
+ const r2=[R[1],R[2],R[3]&&'Tel. '+R[3]].filter(Boolean).join(', '),oc=esOc(c);
+ const det=[$('paq').value&&'Paquetería: '+$('paq').value,$('fle').value&&'Flete: '+$('fle').value,$('fac').value&&'Factura o pedido: '+$('fac').value,$('obs').value].filter(Boolean);
+ for(let q=1;;q-=.04){const u=m*q;
+  const top=[['Remitente',3.5,0],[R[0],5.5,1],...(r2?[[r2,3.5,0]]:[])];
+  const mid=[['Destinatario',3.6,0],[c[0],8,1],...(oc?[['OCURRE',7,2],['Entrega en oficina de la paquetería',5.5,0]]:dir(c).map(v=>[ora(v),6,0])),...(c[1]?[['Tel. '+c[1],5.5,0]]:[])];
+  const ci=[[c[5],9,1],...(c[6]?[[c[6],4.2,0]]:[])],pi=det.map(v=>[v,3.8,0]);
+  const alto=(b,aw)=>b.reduce((a,[v,z,f])=>a+lin(v,z*u,f,aw).length*z*u*1.18+(f===2?5*u:0),0);
+  const pinta=(b,y,aw)=>{for(const[v,z,f]of b){const L=lin(v,z*u,f,aw);if(f===2){d.setLineWidth(.9*m);d.rect(x,y+1.5*u,d.getTextWidth(v)+6*u,z*u*1.18+2*u);y+=2.5*u}
+   for(const l of L){d.text(l,x+(f===2?3*u:0),y+z*u*.9);y+=z*u*1.18}if(f===2)y+=2.5*u}return y};
+  const hT=alto(top)+2*u,hM=alto(mid)+4*u,hC=alto(ci)+3.6*u,pw=w*.62,hP=Math.max(alto(pi,pw),13.5*u)+2*u,tot=hT+hM+hC+hP;
+  if(tot>H-2*p&&q>.36)continue;
+  const raya=y=>{d.setLineWidth(.6*m);d.line(x,y,x+w,y)};
+  pinta(top,Y+p);raya(Y+p+hT);
+  const yP=Y+H-p-hP,yC=yP-hC,yM=Y+p+hT;
+  pinta(mid,yM+Math.max(2*u,(yC-yM-alto(mid))/2));raya(yC);pinta(ci,yC+1.8*u);raya(yP);
+  pinta(pi,Y+H-p-alto(pi,pw),pw);
+  lin('Bulto',3.8*u,0);d.text('Bulto',x+w,yP+6*u,{align:'right'});lin('x',7.5*u,1);d.text(`${i} de ${n}`,x+w,Y+H-p-1.5*u,{align:'right'});return}}
+function pdf(){const f=F[$('fmt').value],n=bul(),por=f[3]*f[4],d=new jspdf.jsPDF({unit:'mm',format:[f[5],f[6]],orientation:'portrait'});
+ for(let i=0;i<n;i++){const j=i%por;if(i&&!j)d.addPage([f[5],f[6]],'portrait');const X=(j%f[3])*f[1],Y=Math.floor(j/f[3])*f[2];
+  if(por>1&&!j){d.setLineWidth(.15);d.setLineDashPattern([1.5,1.5],0);d.line(0,f[2],f[5],f[2]);if(f[3]>1)d.line(f[1],0,f[1],f[6]);d.setLineDashPattern([],0)}
+  dibuja(d,s,X,Y,f[1],f[2],i+1,n)}
+ d.autoPrint();return d.output('blob')}
+async function baja(filename,data){if(!dl){msg('Aquí no se pueden descargar archivos. Abre esta página en el navegador de una computadora.');return}
+ try{await dl.save({filename,data})}catch(e){if(e?.code==='declined')return;msg(e?.code==='rate_limited'?'Hay otra descarga en curso. Espera un momento.':'No se pudo descargar. Abre esta página en el navegador de una computadora.')}}
+function imprimir(){if(!s)return;prev();let b;try{b=pdf()}catch{msg('No se pudo crear el PDF. Recarga la página.');return}
+ baja('Etiqueta '+N(s[0]).replace(/[^a-z0-9]+/g,' ').trim()+'.pdf',b)}
+function elegir(c){if(c!==s){s=c;['fac','obs','fle'].forEach(i=>$(i).value='');$('bul').value=1}list();prev()}
+$('lista').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('lista').scrollTop;elegir(C[b.dataset.i]);$('lista').scrollTop=t;
+ if('p' in b.dataset)imprimir();else if(innerWidth<=860)$('der').scrollIntoView({behavior:'smooth'})};
+$('q').oninput=$('cd').onchange=list;
+for(const i of['bul','fle','paq','fac','obs','fmt'])$(i).addEventListener('input',()=>{prev();if(i==='paq'||i==='fmt')put(i,$(i).value)});
+$('bPrint').onclick=imprimir;addEventListener('resize',prev);
+function msg(t,ok){$('tM').textContent=t;$('mNo').hidden=!ok;$('mOk').onclick=()=>{$('dM').close();ok&&ok()};$('dM').showModal()}
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function abrir(c){ed=c;$('tC').textContent=c?'Editar cliente':'Agregar cliente';$('bDel').hidden=!c;for(let i=0;i<7;i++)$('c'+i).value=c?c[i]:i===6?'CHIHUAHUA':'';$('dC').showModal()}
+$('bNew').onclick=()=>abrir(null);$('bEd').onclick=()=>abrir(s);
+$('fC').onsubmit=async e=>{e.preventDefault();const c=[0,1,2,3,4,5,6].map(i=>$('c'+i).value.trim().toUpperCase()),id=ed?.id||nid(),b=e.submitter;
+ if(b)b.disabled=true;const ok=await guarda(()=>db.doc('clientes/'+id).set(obj(K,c)));if(b)b.disabled=false;if(!ok)return;
+ if(!ed){$('q').value='';$('cd').value='';c.id=id;s=C.find(x=>x.id===id)||c}
+ $('dC').close();all();document.querySelector('.f.on')?.scrollIntoView({block:'nearest'})};
+$('bDel').onclick=()=>{const c=ed;$('dC').close();msg(`¿Eliminar a ${c[0]}?`,()=>guarda(()=>db.doc('clientes/'+c.id).delete()))};
+$('bRem').onclick=()=>{R.forEach((v,i)=>$('r'+i).value=v);$('dR').showModal()};
+$('fR').onsubmit=async e=>{e.preventDefault();const v=R.map((_,i)=>$('r'+i).value.trim());if(await guarda(()=>db.doc('config/remitente').set(obj(RK,v))))$('dR').close()};
+$('bExp').onclick=()=>baja('respaldo clientes.json',JSON.stringify({clientes:C.map(c=>[...c]),rem:R},null,1));
+$('bImp').onclick=()=>$('arch').click();
+$('arch').onchange=async e=>{const a=e.target.files[0];e.target.value='';if(!a)return;try{const d=JSON.parse(await a.text()),ok=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(y=>typeof y==='string');
+ if(!Array.isArray(d.clientes)||!d.clientes.every(c=>ok(c,7))||!ok(d.rem,4))throw 0;
+ const kk=c=>N(c[0]+'|'+c[5]);msg(`Se agregarán o actualizarán ${d.clientes.length} clientes del respaldo. No se borra ninguno.`,()=>guarda(async()=>{const m=new Map(C.map(c=>[kk(c),c]));for(const c of d.clientes){const o=m.get(kk(c));if(o&&K.every((_,i)=>o[i]===c[i]))continue;await db.doc('clientes/'+(o?.id||nid())).set(obj(K,c))}}))}catch{msg('Ese archivo no es un respaldo válido.')}};
+all();$('n').textContent='Cargando clientes…';$('lista').innerHTML='';
+(async()=>{
+ const tm=setTimeout(()=>aviso('La base de datos tarda en responder. Seguimos intentando.'),10000);
+ const uso=x=>window.claude?.use?window.claude.use(x).catch(()=>null):Promise.resolve(null);
+ uso('downloads').then(x=>dl=x);db=await uso('db');
+ if(!db){clearTimeout(tm);$('n').textContent='';aviso('No se pudo abrir la base de datos. Inicia sesión en Claude y vuelve a abrir la página.');return}
+ const err=()=>{clearTimeout(tm);listo=false;aviso('Se perdió la conexión con la base de datos. Vuelve a abrir la página.')};
+ db.collection('clientes').limit(1000).onSnapshot(q=>{
+  if(!q.metadata.fromCache){clearTimeout(tm);listo=true;aviso('')}
+  if(q.empty&&q.metadata.fromCache)return;
+  C=q.docs.map(x=>{const a=arr(K,x.data());a.id=x.id;return a});s=C.find(c=>c.id===s?.id)||C[0]||null;
+  const y=$('lista').scrollTop;all();$('lista').scrollTop=y},err);
+ db.doc('config/remitente').onSnapshot(x=>{if(x.exists){R=arr(RK,x.data());prev()}},()=>{});
+})();
+}</script></body></html>
