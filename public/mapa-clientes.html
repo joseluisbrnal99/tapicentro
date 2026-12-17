@@ -47,7 +47,7 @@ main{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
 .pop .ac{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .pop .ac a,.pop .ac button{min-height:32px;padding:4px 10px;font-size:13px;border-radius:6px;text-decoration:none}
 .pop .ac a{background:#25d366;color:#fff}
-.suc{background:var(--az);color:#fff;border:3px solid #fff;border-radius:8px;font-weight:800;font-size:12px;display:grid;place-items:center;box-shadow:0 2px 6px #0006}
+.suc{display:flex;flex-direction:column;align-items:center;gap:2px}.suc img{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #0007;display:block}.suc span{background:var(--az);color:#fff;font-weight:700;font-size:11px;padding:1px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px #0005}
 .zlab{background:none;border:0;font-weight:800;font-size:13px;letter-spacing:.08em;text-shadow:0 0 3px #fff,0 0 3px #fff}
 dialog{border:0;border-radius:12px;padding:20px;width:min(480px,94vw)}
 dialog::backdrop{background:#0008}
@@ -131,17 +131,17 @@ let sucMk={}, ajustando=false;
 function dibujaSuc(){
   Object.values(sucMk).forEach(m=>m.remove());
   for(const k in suc){const s=suc[k];
-    const m=L.marker([s.lat,s.lng],{draggable:ajustando,zIndexOffset:1000,icon:L.divIcon({className:'',html:`<div class="suc" style="width:30px;height:30px">${s.t}</div>`,iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map)
+    const m=L.marker([s.lat,s.lng],{draggable:ajustando,zIndexOffset:1000,icon:L.divIcon({className:'',html:`<div class="suc"><img src="tapicentro-icono.png" alt=""><span>${s.n.replace('Sucursal ','')}</span></div>`,iconSize:[80,62],iconAnchor:[40,23],popupAnchor:[0,-22]})}).addTo(map)
       .bindPopup(`<div class="pop"><b>${esc(s.n)}</b><p>${esc(s.d)}</p></div>`);
     m.on('dragend',e=>{const p=e.target.getLatLng();suc[k].lat=p.lat;suc[k].lng=p.lng;sv('sucursales',suc);recalc();});
     sucMk[k]=m;}
 }
 function recalc(){clientes.forEach(c=>c.zona=zonaDe(c.lat));sv('clientes',clientes);dibujaZonas();render();}
 $('#bSuc').onclick=()=>{ajustando=!ajustando;$('#bSuc').textContent=ajustando?'Listo':'Ajustar sucursales';$('#bSuc').classList.toggle('pri',ajustando);dibujaSuc();
-  if(ajustando)aviso('Arrastra V y C a su ubicación exacta',()=>$('#bSuc').click());else ocultaAviso();};
+  if(ajustando)aviso('Arrastra cada sucursal a su ubicación exacta',()=>$('#bSuc').click());else ocultaAviso();};
 
 const ley=L.control({position:'bottomright'});
-ley.onAdd=()=>{const d=L.DomUtil.create('div','leyenda');d.innerHTML=Object.values(TIPOS).map(t=>`<div><i style="background:${t.c}"></i>${t.n}</div>`).join('')+'<div><i style="background:#0f3a7d;border-radius:2px"></i>Sucursal</div>';return d};
+ley.onAdd=()=>{const d=L.DomUtil.create('div','leyenda');d.innerHTML=Object.values(TIPOS).map(t=>`<div><i style="background:${t.c}"></i>${t.n}</div>`).join('')+'<div><img src="tapicentro-icono.png" alt="" style="width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:6px">Sucursal Tapicentro</div>';return d};
 ley.addTo(map);
 
 // ----- clientes -----
