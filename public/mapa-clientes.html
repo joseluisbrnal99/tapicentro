@@ -111,7 +111,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 // ----- mapa -----
 const map=L.map('mapa',{zoomControl:true}).setView([28.655,-106.08],12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const calles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const sat=L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes &copy; Esri'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,opacity:.8})
+]);
+L.control.layers({'Mapa':calles,'Satélite':sat},null,{position:'topright',collapsed:false}).addTo(map);
+map.on('baselayerchange',e=>sv('capa',e.name));
+if(ld('capa','Mapa')==='Satélite'){map.removeLayer(calles);sat.addTo(map);}
 const corte=()=>(suc.vallarta.lat+suc.centro.lat)/2;
 const zonaDe=lat=>lat>=corte()?'norte':'sur';
 let capaZonas=L.layerGroup().addTo(map);
