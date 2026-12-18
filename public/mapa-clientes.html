@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mapa de clientes · Tapicentro</title>
+<title>Socios Preferentes · Tapicentro</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--az:#0f3a7d;--az2:#196edb;--cielo:#8fc0ff;--ink:#15181c;--mut:#5a6270;--line:#d6dbe3;--norte:#196edb;--sur:#e07b1a}
@@ -19,7 +19,9 @@ button:hover{border-color:var(--az2)}
 input,select,textarea{width:100%;min-height:40px;padding:6px 10px;border:1px solid #9aa3b0;border-radius:8px;background:#fff}
 :focus-visible{outline:3px solid var(--cielo);outline-offset:1px}
 header{background:var(--az);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-header h1{margin:0;font-size:20px;flex:1 1 200px}
+.tit{flex:1 1 260px;min-width:0}
+header h1{margin:0;font-size:20px}
+header .desc{margin:2px 0 0;font-size:13px;line-height:1.35;color:#d6e4fb}
 header h1 span{color:var(--cielo)}
 header button{background:transparent;color:#fff;border-color:#5d86c9}
 main{flex:1;display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
@@ -61,7 +63,10 @@ label{font-size:13px;color:var(--mut);display:block}
 </head>
 <body>
 <header>
-  <h1>Tapi<span>centro</span> · Mapa de clientes</h1>
+  <div class="tit">
+    <h1>Tapi<span>centro</span> · Socios Preferentes</h1>
+    <p class="desc">Mapa de Talleres Aliados que trabajan con material Tapicentro. El sello de garantía asegura insumos de calidad en trabajos de renovación de espacios.</p>
+  </div>
   <button id="bLin" title="Toca puntos sobre las calles por donde pasa la división norte/sur">Dibujar línea</button>
   <button id="bSuc" title="Arrastra los pines de las sucursales a su lugar exacto">Ajustar sucursales</button>
   <button id="bExp">Guardar respaldo</button>
